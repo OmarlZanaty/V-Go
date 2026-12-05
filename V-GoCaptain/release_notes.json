@@ -5,6 +5,9 @@
   },
   {
     "language": "en-US",
-    "text": "Google Maps, in-trip chat with the rider, direct chat with the V-Go team, and performance improvements."
+    "text": "Google Maps, in-trip chat with the rider, direct chat with the V-Go team, and performance improvements.",
+    "description": "V-Go Captain is the driver app for the V-Go scooter ride service. Go online, receive nearby ride requests, navigate to the rider and destination, chat with the rider during the trip and with the V-Go team, and track your trips, earnings and wallet. Location is used in the background only while you are online or on a trip.",
+    "keywords": "captain,driver,scooter,rides,delivery,earnings,vgo",
+    "support_url": "https://vgo.almobarmg.com/support"
   }
 ]
