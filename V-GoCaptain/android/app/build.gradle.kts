@@ -46,7 +46,7 @@ android {
         // Google Maps key: env var / gradle property MAPS_API_KEY, else the default.
         val mapsApiKey: String = (System.getenv("MAPS_API_KEY")
             ?: (project.findProperty("MAPS_API_KEY") as String?)
-            ?: "")
+            ?: "AIzaSyDekRbvsFzYbMxHS8M78VG3_9V-jEWWAeM")
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 

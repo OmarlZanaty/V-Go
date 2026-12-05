@@ -12,7 +12,7 @@ import GoogleMaps
     // Show local notifications (new trip, collection reminders) while in the foreground.
     UNUserNotificationCenter.current().delegate = self
     // Google Maps key comes from Info.plist (GMSApiKey).
-    // Codemagic writes it there from the MAPS_IOS_KEY variable (group vgo_maps).
+    // (Codemagic may override it with a MAPS_IOS_KEY variable.)
     if let mapsKey = Bundle.main.object(forInfoDictionaryKey: "GMSApiKey") as? String, !mapsKey.isEmpty {
       GMSServices.provideAPIKey(mapsKey)
     }

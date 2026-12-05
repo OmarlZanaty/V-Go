@@ -50,7 +50,7 @@ android {
         manifestPlaceholders["MAPS_API_KEY"] =
             (System.getenv("MAPS_API_KEY")?.takeIf { it.isNotBlank() }
                 ?: (project.findProperty("MAPS_API_KEY") as String?)?.takeIf { it.isNotBlank() }
-                ?: "")
+                ?: "AIzaSyDekRbvsFzYbMxHS8M78VG3_9V-jEWWAeM")
     }
 
     signingConfigs {

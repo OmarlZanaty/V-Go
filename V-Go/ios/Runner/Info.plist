@@ -19,7 +19,7 @@
 		<key>NSCameraUsageDescription</key>
 		<string>علشان تصوّر صورة لحسابك.</string>
 		<key>GMSApiKey</key>
-		<string></string>
+		<string>AIzaSyB3voOPCSB9q8TYBgYEJWOH5Vm3-41pBkA</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>نستخدم موقعك علشان نحدد مكان ركوبك ونعرض الكابتن والرحلة على الخريطة.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
