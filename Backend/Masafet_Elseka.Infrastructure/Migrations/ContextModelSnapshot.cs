@@ -844,6 +844,9 @@ namespace Masafet_Elseka.Infrastructure.Migrations
                     b.Property<bool>("IsReceived")
                         .HasColumnType("bit");
 
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("SendAt")
                         .HasColumnType("datetime2");
 

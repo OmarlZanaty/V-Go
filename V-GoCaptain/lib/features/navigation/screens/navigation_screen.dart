@@ -430,7 +430,13 @@ class _NavigationScreenState extends State<NavigationScreen> {
         setState(() => _trimAt = arrowProgress);
       }
     } else {
-      if (arrowProgress != null) _trimAt = arrowProgress;
+      // Same throttle as above: a new trim re-sends both route polylines
+      // through the plugin, which 30x a second would stutter.
+      if (arrowProgress != null &&
+          DateTime.now().difference(_trimmedAt).inMilliseconds >= 300) {
+        _trimmedAt = DateTime.now();
+        _trimAt = arrowProgress;
+      }
       setState(() {});
     }
 
@@ -725,6 +731,15 @@ class _NavigationScreenState extends State<NavigationScreen> {
     );
   }
 
+  // Google's hued pins have no value equality: reuse one instance each so an
+  // unchanged pin isn't re-sent to the map on every rebuild.
+  static final BitmapDescriptor _greenPin =
+      BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
+  static final BitmapDescriptor _orangePin =
+      BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
+  static final BitmapDescriptor _azurePin =
+      BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure);
+
   Set<Marker> _markers() {
     final showClientLive = widget.isPickup && _clientLive != null;
     return {
@@ -745,18 +760,14 @@ class _NavigationScreenState extends State<NavigationScreen> {
         Marker(
           markerId: const MarkerId('destination'),
           position: widget.destination,
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            widget.isPickup
-                ? BitmapDescriptor.hueGreen
-                : BitmapDescriptor.hueOrange,
-          ),
+          icon: widget.isPickup ? _greenPin : _orangePin,
           infoWindow: InfoWindow(title: widget.destinationName),
         ),
       if (showClientLive)
         Marker(
           markerId: const MarkerId('client-live'),
           position: _clientLive!,
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueAzure),
+          icon: _azurePin,
           infoWindow: const InfoWindow(title: 'موقع العميل الحالي'),
         ),
     };

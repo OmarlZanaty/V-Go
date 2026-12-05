@@ -21,6 +21,8 @@
 # "vgo_captain_upload". google-services.json is kept out of this public repo:
 # it is the secure variable GOOGLE_SERVICES_JSON (base64) in the app's
 # environment variable groups "vgo_rider_firebase" / "vgo_captain_firebase".
+# Google Maps keys (GCP dosadriver-4cf6d, restricted per app) are secure
+# variables MAPS_API_KEY (Android) and MAPS_IOS_KEY (iOS) in group "vgo_maps".
 
 definitions:
   release_trigger: &release_trigger
@@ -58,6 +60,24 @@ definitions:
           exit 1
         fi
         echo "$GOOGLE_SERVICES_JSON" | base64 --decode > android/app/google-services.json
+    - &maps_android_key
+      name: Google Maps key
+      script: |
+        # Gradle reads MAPS_API_KEY from the environment (android/app/build.gradle.kts).
+        # The key stays out of this public repo: Codemagic variable group "vgo_maps".
+        if [ -z "$MAPS_API_KEY" ]; then
+          echo "No MAPS_API_KEY: add it to the variable group vgo_maps" >&2
+          exit 1
+        fi
+    - &maps_ios_key
+      name: Google Maps key
+      script: |
+        # GMSApiKey in Info.plist is empty in git; fill it from group "vgo_maps".
+        if [ -z "$MAPS_IOS_KEY" ]; then
+          echo "No MAPS_IOS_KEY: add it to the variable group vgo_maps" >&2
+          exit 1
+        fi
+        /usr/libexec/PlistBuddy -c "Set :GMSApiKey $MAPS_IOS_KEY" ios/Runner/Info.plist
     - &android_pub_get
       name: Flutter packages
       script: flutter pub get
@@ -130,7 +150,10 @@ workflows:
           - vgo_rider_appstore_siwa
         certificates:
           - vgo_dist
+      groups:
+        - vgo_maps
     scripts:
+      - *maps_ios_key
       - *pub_get
       - *pods
       - *use_profiles
@@ -154,7 +177,10 @@ workflows:
           - vgo_captain_appstore_siwa
         certificates:
           - vgo_dist
+      groups:
+        - vgo_maps
     scripts:
+      - *maps_ios_key
       - *pub_get
       - *pods
       - *use_profiles
@@ -175,11 +201,13 @@ workflows:
         - vgo_rider_upload
       groups:
         - vgo_rider_firebase
+        - vgo_maps
       vars:
-        VERSION_NAME: 1.0.18
+        VERSION_NAME: 1.0.19
     scripts:
       - *android_keystore
       - *google_services
+      - *maps_android_key
       - *android_pub_get
       - *build_aab
       - *check_aab_signing
@@ -199,11 +227,13 @@ workflows:
         - vgo_captain_upload
       groups:
         - vgo_captain_firebase
+        - vgo_maps
       vars:
-        VERSION_NAME: 1.0.20
+        VERSION_NAME: 1.0.21
     scripts:
       - *android_keystore
       - *google_services
+      - *maps_android_key
       - *android_pub_get
       - *build_aab
       - *check_aab_signing

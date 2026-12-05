@@ -16,6 +16,7 @@ import '../../../../core/services/realtime_service.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_style.dart';
 import '../../../../core/utils/app_constants.dart';
+import '../../../admin_chat/presentation/admin_chat_bell.dart';
 import '../widgets/emergency_alert_item.dart';
 import '../widgets/settings_item.dart';
 import '../../../../core/branding/al_mobarmg_branding.dart';
@@ -136,6 +137,15 @@ class SettingsView extends StatelessWidget {
             icon: Icons.mail_outline_rounded,
             onTap: () =>
                 _openPdf(context, 'assets/files/contactUs.pdf', 'تواصل معنا'),
+          ),
+          SettingsItem(
+            title: 'مراسلة الإدارة',
+            icon: Icons.chat_outlined,
+            trailing: const AdminChatUnreadBadge(
+              fallback: Icon(Icons.chevron_left, color: AppColors.grey),
+            ),
+            onTap: () =>
+                Navigator.of(context).pushNamed(Routes.adminChatViewRoute),
           ),
           SettingsItem(
             title: 'الدعم الفني',

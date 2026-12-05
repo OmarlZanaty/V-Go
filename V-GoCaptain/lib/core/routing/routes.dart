@@ -16,4 +16,5 @@ abstract class Routes {
   static const String pdfViewRoute = "/pdfView";
   static const String verificationViewRoute = "/verificationView";
   static const String collectionViewRoute = "/collectionView";
+  static const String adminChatViewRoute = "/adminChatView";
 }

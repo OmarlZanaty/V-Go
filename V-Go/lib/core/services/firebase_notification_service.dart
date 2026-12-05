@@ -4,12 +4,14 @@ import 'dart:developer';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../cache/cache_helper.dart';
 import '../helpers/navigation_handler.dart';
 import '../routing/routes.dart';
 import '../utils/app_constants.dart';
+import '../../features/trip_chat/trip_chat_view.dart';
+import 'trip_chat_service.dart';
 import 'flutter_local_notification_service.dart';
 import 'in_app_notification_banner.dart';
 import '../../firebase_options.dart';
@@ -54,6 +56,22 @@ class FirebaseNotificationService {
   }
 
   void _navigateToScreen(RemoteMessage message) {
+    // Trip chat push (data: type=trip_chat, tripId): open that trip's chat.
+    if (message.data['type'] == 'trip_chat') {
+      final tripId = message.data['tripId']?.toString() ?? '';
+      if (tripId.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final nav = NavigationHandler.navigatorKey.currentState;
+          if (nav == null || TripChatService.instance.openTripId == tripId) {
+            return;
+          }
+          nav.push(
+            MaterialPageRoute(builder: (_) => TripChatView(tripId: tripId)),
+          );
+        });
+      }
+      return;
+    }
     if (message.data.isNotEmpty && message.data['DriverId'] != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         NavigationHandler.navigatorKey.currentState?.pushNamed(
@@ -96,7 +114,19 @@ class FirebaseNotificationService {
     log('Message data: ${message.data}');
     pushReceived.add(null);
 
-    if (message.notification?.title != null &&
+    if (message.data['type'] == 'trip_chat') {
+      final tripId = message.data['tripId']?.toString() ?? '';
+      // The chat screen being open already shows it; otherwise raise the dot.
+      if (tripId.isNotEmpty && TripChatService.instance.openTripId != tripId) {
+        TripChatService.instance.markUnread(tripId);
+      }
+    }
+
+    final chatOpenForThis = message.data['type'] == 'trip_chat' &&
+        TripChatService.instance.openTripId ==
+            message.data['tripId']?.toString();
+    if (!chatOpenForThis &&
+        message.notification?.title != null &&
         message.notification?.title != 'رسالة جديدة') {
       final shown = InAppNotificationBanner.show(
         title: message.notification?.title ?? '',

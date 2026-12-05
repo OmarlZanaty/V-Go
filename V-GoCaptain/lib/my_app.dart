@@ -6,6 +6,7 @@ import 'package:toastification/toastification.dart';
 import 'core/helpers/navigation_handler.dart';
 import 'core/routing/app_router.dart';
 import 'core/theming/app_colors.dart';
+import 'core/update/app_update_gate.dart';
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -45,7 +46,7 @@ class MyApp extends StatelessWidget {
       child: MediaQuery(
         data: MediaQuery.of(context)
             .copyWith(textScaler: const TextScaler.linear(1.0)),
-        child: child!,
+        child: AppUpdateGate(child: child!),
       ),
     );
   }

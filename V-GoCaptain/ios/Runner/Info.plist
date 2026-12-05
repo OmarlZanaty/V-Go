@@ -28,6 +28,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>GMSApiKey</key>
+	<string></string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>نستخدم موقعك علشان نوصلك بطلبات الركاب القريبة منك ونتابع الرحلة على الخريطة.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

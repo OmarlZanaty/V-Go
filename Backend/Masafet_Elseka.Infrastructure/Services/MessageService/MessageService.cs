@@ -130,7 +130,7 @@ namespace Masafet_Elseka.Infrastructure.Services.MessageService
                 {
                     var chat = await _context.Chats.AsNoTracking()
                     .Include(c => c.UserChats)
-                    .FirstOrDefaultAsync(c => c.IsOpen && c.UserChats.Any(uc => uc.UserId == userId));
+                    .FirstOrDefaultAsync(c => c.IsOpen && c.Type == ChatType.SupportChat && c.UserChats.Any(uc => uc.UserId == userId));
                     if (chat is null)
                     {
                         return Response<ICollection<MessageDTO>>.Failure("لا توجد محادثة مفتوحة، ابدأ الان", 404);
@@ -140,7 +140,8 @@ namespace Masafet_Elseka.Infrastructure.Services.MessageService
 
                 messages = await _context.Messages
                     .Include(m => m.Chat.UserChats)
-                    .Where(m => m.ChatId == chatId)
+                    // Support chats only: a caller-supplied chatId must not expose trip or captain<->admin threads.
+                    .Where(m => m.ChatId == chatId && m.Chat.Type == ChatType.SupportChat)
                     .OrderByDescending(m => m.SendAt)
                     .Skip(skip)
                     .Take(take)

@@ -10,5 +10,7 @@ namespace Masafet_Elseka.Domain.Enums
     {
         TripChat,
         SupportChat,
+        // Captain <-> back-office thread (one per captain). Appended: stored as int.
+        DriverAdmin,
     }
 }

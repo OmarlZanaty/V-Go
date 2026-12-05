@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:toastification/toastification.dart';
 
+import '../../../../core/branding/al_mobarmg_branding.dart';
 import '../../../../core/helpers/extensions.dart';
 import '../../../../core/helpers/spacing.dart';
 import '../../../../core/routing/app_router.dart';
@@ -25,6 +26,8 @@ class AccountTypeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Developer signature (first screen after the splash).
+      bottomNavigationBar: const SafeArea(child: DevLogo(height: 34)),
       body: BlocListener<AuthCubit, AuthState>(
         listenWhen: (previous, current) =>
             ModalRoute.of(context)?.isCurrent ?? true,

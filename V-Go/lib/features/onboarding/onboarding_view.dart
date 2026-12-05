@@ -2,6 +2,7 @@ import 'package:animate_do/animate_do.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import '../../core/branding/al_mobarmg_branding.dart';
 import '../../core/cache/cache_helper.dart';
 import '../../core/helpers/extensions.dart';
 import '../../core/helpers/spacing.dart';
@@ -39,7 +40,7 @@ class _OnboraingViewState extends State<OnboraingView> {
       ),
       bottomSheet: Container(
         color: Colors.black,
-        height: 150,
+        height: 200,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
@@ -82,6 +83,8 @@ class _OnboraingViewState extends State<OnboraingView> {
                   }
                 },
               ),
+              verticalSpace(6),
+              const DevLogo(height: 30),
             ],
           ),
         ),

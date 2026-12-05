@@ -13,6 +13,7 @@ import '../../../../core/theming/app_style.dart';
 import '../../../../core/utils/app_constants.dart';
 import '../../../../core/utils/payment_method_badge.dart';
 import '../../../navigation/screens/navigation_screen.dart';
+import '../../../trip_chat/presentation/trip_chat_button.dart';
 import '../logic/cubit/captain_home_cubit.dart';
 
 /// Panel shown while a trip is being served. The primary button advances the
@@ -49,7 +50,7 @@ class ActiveTripPanel extends StatelessWidget {
                     children: [
                       _row(Icons.person, trip.client.fullName),
                       SizedBox(height: 8.h),
-                      _phoneRow(trip.client.phoneNumber),
+                      _phoneRow(trip.client.phoneNumber, trip.tripId, trip.client.fullName),
                       SizedBox(height: 8.h),
                       _row(Icons.my_location, trip.start.displayAddress,
                           color: AppColors.success),
@@ -401,7 +402,7 @@ class ActiveTripPanel extends StatelessWidget {
   }
 
   /// Rider's phone with a one-tap call — so the captain can coordinate pickup.
-  Widget _phoneRow(String phone) {
+  Widget _phoneRow(String phone, String tripId, String clientName) {
     final hasPhone = phone.trim().isNotEmpty;
     return Row(
       children: [
@@ -415,6 +416,8 @@ class ActiveTripPanel extends StatelessWidget {
             textAlign: TextAlign.right,
           ),
         ),
+        // Chat with the rider (unread dot), right next to the call button.
+        TripChatButton(tripId: tripId, clientName: clientName),
         if (hasPhone)
           SizedBox(
             height: 36.h,

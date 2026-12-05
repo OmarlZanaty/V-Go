@@ -46,6 +46,11 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+        // Google Maps SDK key. Override with env var / gradle property MAPS_API_KEY.
+        manifestPlaceholders["MAPS_API_KEY"] =
+            (System.getenv("MAPS_API_KEY")?.takeIf { it.isNotBlank() }
+                ?: (project.findProperty("MAPS_API_KEY") as String?)?.takeIf { it.isNotBlank() }
+                ?: "")
     }
 
     signingConfigs {

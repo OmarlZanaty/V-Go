@@ -244,6 +244,9 @@ builder.Services.AddScoped<IUserCleanupService, UserCleanupService>();
 builder.Services.AddScoped<IStatisticsService, StatisticsService>();
 builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddScoped<ISupportInboxService, SupportInboxService>();
+builder.Services.AddScoped<ITripChatService, TripChatService>();
+builder.Services.AddScoped<IDriverChatService, DriverChatService>();
+builder.Services.AddScoped<IAppVersionService, Masafet_Elseka.Infrastructure.Services.AppVersionSettings.AppVersionService>();
 builder.Services.AddScoped<IMessageService, MessageService>();
 builder.Services.AddScoped<IDispatcherService, DispatcherService>();
 builder.Services.AddScoped<IAccountantService, AccountantService>();
@@ -317,6 +320,7 @@ builder.Services.AddAuthentication(options =>
                 (path.StartsWithSegments("/tripHub") ||
                  path.StartsWithSegments("/driverHub") ||
                  path.StartsWithSegments("/supportChatHub") ||
+                 path.StartsWithSegments("/tripChatHub") ||
                  path.StartsWithSegments("/ratingHub")))
             {
                 context.Token = accessToken;

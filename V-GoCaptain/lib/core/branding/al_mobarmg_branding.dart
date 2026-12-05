@@ -18,7 +18,7 @@ class AlMobarmgBranding extends StatelessWidget {
   final bool _full;
   final String? label;
 
-  static final Uri website = Uri.parse('https://www.almobarmg.com');
+  static final Uri website = Uri.parse('https://almobarmg.com');
   static const String websiteLabel = 'almobarmg.com';
 
   static const Color brandBlue = Color(0xFF29ABE2);

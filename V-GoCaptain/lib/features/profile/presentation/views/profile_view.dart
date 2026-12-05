@@ -8,7 +8,9 @@ import '../../../../core/routing/routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_style.dart';
 import '../../../../core/utils/app_constants.dart';
+import '../../../admin_chat/presentation/admin_chat_bell.dart';
 import '../../../home/presentation/logic/cubit/captain_home_cubit.dart';
+import '../../../../core/branding/al_mobarmg_branding.dart';
 import '../../../home/presentation/widgets/missing_photo_prompt.dart';
 import '../../../verification/data/models/verification_models.dart';
 import '../../../verification/presentation/cubit/verification_cubit.dart';
@@ -77,6 +79,23 @@ class ProfileView extends StatelessWidget {
               Routes.settingsViewRoute,
             ),
           ),
+          Container(
+            margin: EdgeInsets.only(bottom: 10.h),
+            decoration: BoxDecoration(
+              color: AppColors.darkGrey,
+              borderRadius: BorderRadius.circular(14.r),
+            ),
+            child: ListTile(
+              leading: const Icon(Icons.chat_outlined, color: AppColors.white),
+              title: Text('مراسلة الإدارة', style: AppStyle.body),
+              trailing: AdminChatUnreadBadge(
+                fallback:
+                    Icon(Icons.chevron_left, color: AppColors.grey, size: 22.r),
+              ),
+              onTap: () => NavigationHandler.navigatorKey.currentState
+                  ?.pushNamed(Routes.adminChatViewRoute),
+            ),
+          ),
           _tile(
             Icons.support_agent_outlined,
             'الدعم الفني',
@@ -98,6 +117,10 @@ class ProfileView extends StatelessWidget {
             () => _logout(context),
             color: AppColors.danger,
           ),
+          SizedBox(height: 8.h),
+          // Faint developer footer.
+          const Opacity(opacity: 0.7, child: AlMobarmgBranding.compact()),
+          SizedBox(height: 12.h),
         ],
       ),
     );

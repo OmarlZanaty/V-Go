@@ -13,6 +13,7 @@ import '../../../../core/routing/routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_style.dart';
 import '../../../../core/utils/app_constants.dart';
+import '../../../admin_chat/presentation/admin_chat_bell.dart';
 import '../../../navigation/services/routes_api_service.dart';
 import '../../../verification/data/models/verification_models.dart';
 import '../../../verification/presentation/cubit/verification_cubit.dart';
@@ -52,6 +53,7 @@ class _CaptainHomeViewState extends State<CaptainHomeView> {
           'V-Go Captain',
           style: AppStyle.title.copyWith(color: AppColors.black),
         ),
+        actions: const [AdminChatBell()],
       ),
       body: BlocConsumer<CaptainHomeCubit, CaptainHomeState>(
         listenWhen: (prev, curr) =>

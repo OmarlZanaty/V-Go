@@ -1,96 +1,36 @@
-﻿using Masafet_Elseka.Application.Interfaces.IChatService;
-using Masafet_Elseka.Application.Interfaces.IMessageService;
+using Masafet_Elseka.Application.Interfaces.IChatService;
+using Masafet_Elseka.Infrastructure.Services.ChatService;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Masafet_Elseka.Infrastructure.Hubs
 {
+    // Live side of the per-trip rider <-> captain chat. Messages are SENT with
+    // POST /api/TripChat/{tripId}/messages; the server pushes "TripChatMessage" to the
+    // group of everyone who joined the trip.
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     public class TripChatHub : Hub
     {
-        private readonly IChatService _chatService;
-        private readonly IMessageService _messageService;
-        public TripChatHub(IChatService chatService, IMessageService messageService)
+        private readonly ITripChatService _chat;
+
+        public TripChatHub(ITripChatService chat) => _chat = chat;
+
+        private bool IsStaff =>
+            Context.User != null && (Context.User.IsInRole("Admin") || Context.User.IsInRole("Dispatcher") || Context.User.IsInRole("SuperAdmin"));
+
+        public async Task JoinTrip(string tripId)
         {
-            _chatService = chatService;
-            _messageService = messageService;
+            var userId = Context.UserIdentifier;
+            if (string.IsNullOrEmpty(tripId) || string.IsNullOrEmpty(userId)
+                || !await _chat.CanAccessAsync(tripId, userId, IsStaff, Context.ConnectionAborted))
+                throw new HubException("غير مسموح");
+            await Groups.AddToGroupAsync(Context.ConnectionId, TripChatService.GroupName(tripId));
         }
 
-        public override Task OnConnectedAsync()
-        {
-            return base.OnConnectedAsync();
-        }
-        public async Task JoinChat(string chatId)
-        {
-            await Groups.AddToGroupAsync(Context.ConnectionId, chatId);
-            await Clients.Caller.SendAsync("ReceiveJoined", chatId);
-        }
-
-        public override Task OnDisconnectedAsync(Exception? exception)
-        {
-            return base.OnDisconnectedAsync(exception);
-        }
-
-        public async Task<string> SendMessage(string senderId, string receiverId, string tripId, string message)
-        {
-            if (string.IsNullOrEmpty(senderId) || string.IsNullOrEmpty(receiverId)
-                || string.IsNullOrEmpty(tripId) || string.IsNullOrEmpty(message))
-            {
-                await Clients.Caller.SendAsync("ReceiveError", "برجاء التاكد من صحة البيانات");
-                return "Invalid input parameters.";
-            }
-
-            string chatId;
-
-   
-            var existingChat = await _chatService.GetTripChat(tripId, senderId, receiverId);
-
-            if ( existingChat.Data == null)
-            {
-
-                var createdChat = await _chatService.CreateTripChat(senderId, receiverId, tripId);
-                if (!createdChat.IsSuccess || createdChat.Data == null)
-                {
-                    await Clients.Caller.SendAsync("ReceiveError", "فشل إنشاء المحادثة");
-                    return "Chat creation failed.";
-                }
-
-                chatId = createdChat.Data;
-
-               
-                await Clients.User(senderId).SendAsync("ReceiveChat", createdChat.Data);
-                await Clients.User(receiverId).SendAsync("ReceiveChat", createdChat.Data);
-            }
-            else
-            {
-                chatId = existingChat.Data.Id;
-            }
-
-        
-            var result = await _messageService.SendTripMessage(chatId, senderId, receiverId, message);
-            if (result.IsSuccess)
-            {
-                
-                await Groups.AddToGroupAsync(Context.ConnectionId, chatId);
-
-               
-                await Clients.Group(chatId).SendAsync("ReceiveMessage", result.Data);
-                return "Message sent successfully.";
-            }
-
-            await Clients.Caller.SendAsync("ReceiveError", "فشل إرسال الرسالة");
-            return "Message sending failed.";
-        }
-
-
-
-
+        public Task LeaveTrip(string tripId) =>
+            string.IsNullOrEmpty(tripId)
+                ? Task.CompletedTask
+                : Groups.RemoveFromGroupAsync(Context.ConnectionId, TripChatService.GroupName(tripId));
     }
 }
-

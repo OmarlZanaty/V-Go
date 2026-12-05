@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'core/helpers/account_blocked.dart';
 import 'core/helpers/navigation_handler.dart';
 import 'core/routing/app_router.dart';
+import 'core/services/app_update_service.dart';
 import 'core/theming/app_colors.dart';
 import 'generated/l10n.dart';
 
@@ -20,7 +21,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => AccountBlocked.check());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AccountBlocked.check();
+      // After the first frame, so it never delays startup.
+      AppUpdateService.check(force: true);
+    });
   }
 
   @override
@@ -32,7 +37,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   // Back in the foreground: sign out now if the account was blocked meanwhile.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) AccountBlocked.check();
+    if (state == AppLifecycleState.resumed) {
+      AccountBlocked.check();
+      AppUpdateService.check(); // throttled to once per 10 minutes
+    }
   }
 
   @override
@@ -62,6 +70,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ],
       supportedLocales: S.delegate.supportedLocales,
       navigatorKey: NavigationHandler.navigatorKey,
+      navigatorObservers: [ForceUpdateObserver()],
       initialRoute: AppRouter.initialRoute(),
       onGenerateRoute: AppRouter.generateRoute,
     );

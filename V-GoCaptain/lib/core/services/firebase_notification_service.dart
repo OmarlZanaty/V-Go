@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../firebase_options.dart';
+import '../../features/admin_chat/data/admin_chat_service.dart';
+import '../../features/trip_chat/data/trip_chat_service.dart';
 import '../cache/cache_helper.dart';
 import '../helpers/navigation_handler.dart';
 import '../routing/routes.dart';
@@ -64,6 +66,15 @@ class FirebaseNotificationService {
   }
 
   void _onForegroundMessage(RemoteMessage message) {
+    final type = message.data['type']?.toString() ?? '';
+    if (type == 'admin_chat') {
+      AdminChatService.instance.refreshUnread();
+      // Already reading the admin chat: the message is on screen.
+      if (AdminChatService.instance.chatOpen) return;
+    } else if (type == 'trip_chat') {
+      final tripId = message.data['tripId']?.toString() ?? '';
+      if (TripChatService.instance.onPush(tripId)) return;
+    }
     final n = message.notification;
     if (n != null) {
       final shown = InAppNotificationBanner.show(
@@ -83,6 +94,15 @@ class FirebaseNotificationService {
     _openHome();
     // Collection reminders / lock / confirmation open the transfer screen.
     final type = message.data['type']?.toString() ?? '';
+    if (type == 'admin_chat') {
+      // Admin message: home first (so back works), then the chat on top.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        NavigationHandler.navigatorKey.currentState?.pushNamed(
+          Routes.adminChatViewRoute,
+        );
+      });
+      return;
+    }
     if (type.startsWith('driver_collection_')) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         NavigationHandler.navigatorKey.currentState?.pushNamed(

@@ -7,6 +7,7 @@ import '../../../../core/services/location_service.dart';
 import '../../../../core/services/realtime_service.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_style.dart';
+import '../../../admin_chat/data/admin_chat_service.dart';
 import '../../../finance/data/repo/finance_repo.dart';
 import '../../../finance/presentation/cubit/finance_cubit.dart';
 import '../../../finance/presentation/views/finance_view.dart';
@@ -51,6 +52,8 @@ class _CaptainShellViewState extends State<CaptainShellView> {
   @override
   void initState() {
     super.initState();
+    // Support-chat unread badge + realtime (idempotent).
+    AdminChatService.instance.start();
     if (widget.openVerificationOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted)

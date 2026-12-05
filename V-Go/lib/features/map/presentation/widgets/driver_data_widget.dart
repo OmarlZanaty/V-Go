@@ -12,6 +12,7 @@ import '../../../../core/utils/model/current_trip_model.dart';
 import '../../../../core/utils/widgets/custom_avatar.dart';
 import '../../../../core/utils/widgets/payment_method_badge.dart';
 import '../../../trips/presentation/logic/realtime_trip_cubit/realtime_trip_cubit.dart';
+import '../../../trip_chat/trip_chat_view.dart';
 import '../logic/map_bloc/map_bloc.dart';
 import '../logic/map_bloc/map_state.dart';
 
@@ -70,6 +71,8 @@ Widget driverDataWidget({
                   },
                 ),
                 trailing: _callAndRate(
+                  tripId: currentTrip.tripId,
+                  driverName: currentTrip.driverName,
                   phone: currentTrip.driverPhone,
                   rate: (currentTrip.driverRate ?? 0).toDouble(),
                 ),
@@ -147,6 +150,8 @@ Widget driverDataWidget({
                         },
                       ),
                       trailing: _callAndRate(
+                        tripId: state.tripApprovedForClient!.tripId,
+                        driverName: state.tripApprovedForClient!.driverName,
                         phone: state.tripApprovedForClient!.driverPhone,
                         rate: (state.tripApprovedForClient!.driverRate ?? 0)
                             .toDouble(),
@@ -181,11 +186,21 @@ Widget driverDataWidget({
 String _phoneLabel(String phone) =>
     phone.trim().isEmpty ? 'رقم الهاتف غير متاح' : phone;
 
-/// Call button (when the captain has a phone) next to the captain's rating.
-Widget _callAndRate({required String phone, required double rate}) {
+/// Chat + call buttons (call only when the captain has a phone) next to the
+/// captain's rating.
+Widget _callAndRate({
+  required String phone,
+  required double rate,
+  required String tripId,
+  String? driverName,
+}) {
   return Row(
     mainAxisSize: MainAxisSize.min,
     children: [
+      if (tripId.isNotEmpty) ...[
+        TripChatButton(tripId: tripId, otherName: driverName),
+        const SizedBox(width: 4),
+      ],
       if (phone.trim().isNotEmpty)
         IconButton(
           tooltip: 'اتصال بالسائق',

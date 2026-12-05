@@ -12,6 +12,7 @@ import '../../features/auth/presentation/views/new_password_view.dart';
 import '../../features/auth/presentation/views/otp_view.dart';
 import '../../features/auth/presentation/views/register_view.dart';
 import '../../features/auth/presentation/views/reset_password_view.dart';
+import '../../features/admin_chat/presentation/admin_chat_view.dart';
 import '../../features/collection/data/repo/collection_repo.dart';
 import '../../features/collection/presentation/cubit/collection_cubit.dart';
 import '../../features/collection/presentation/views/collection_view.dart';
@@ -143,6 +144,9 @@ class AppRouter {
             child: const SupportView(),
           ),
         );
+
+      case Routes.adminChatViewRoute:
+        return _page(const AdminChatView());
 
       case Routes.settingsViewRoute:
         return _page(const SettingsView());

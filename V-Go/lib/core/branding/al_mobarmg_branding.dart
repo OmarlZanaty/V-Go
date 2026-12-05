@@ -18,7 +18,7 @@ class AlMobarmgBranding extends StatelessWidget {
   final bool _full;
   final String? label;
 
-  static final Uri website = Uri.parse('https://www.almobarmg.com');
+  static final Uri website = Uri.parse('https://almobarmg.com');
   static const String websiteLabel = 'almobarmg.com';
 
   static const Color brandBlue = Color(0xFF29ABE2);
@@ -316,4 +316,49 @@ class _LogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// The canonical «Developed by AL MOBARMG» lockup (assets/dev/*.png, never
+/// redrawn). Tapping opens https://almobarmg.com in the external browser.
+/// Uses the light-background file on light themes and the dark one otherwise.
+class DevLogo extends StatelessWidget {
+  const DevLogo({super.key, this.height = 40});
+
+  /// Visible height of the mark; the width follows the artwork.
+  final double height;
+
+  // The artwork has transparent padding around the mark: crop to it.
+  static const double _wFactor = 0.68;
+  static const double _hFactor = 0.45;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      link: true,
+      label: 'Developed by AL MOBARMG',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => AlMobarmgBranding.openWebsite(context),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: ClipRect(
+            child: Align(
+              widthFactor: _wFactor,
+              heightFactor: _hFactor,
+              child: Image.asset(
+                dark
+                    ? 'assets/dev/al_mobarmg_dark.png'
+                    : 'assets/dev/al_mobarmg_light.png',
+                height: height / _hFactor,
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

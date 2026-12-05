@@ -18,6 +18,8 @@
 		<string>علشان تختار صورة لحسابك.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>علشان تصوّر صورة لحسابك.</string>
+		<key>GMSApiKey</key>
+		<string></string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>نستخدم موقعك علشان نحدد مكان ركوبك ونعرض الكابتن والرحلة على الخريطة.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

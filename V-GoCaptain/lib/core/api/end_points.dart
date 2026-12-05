@@ -83,4 +83,14 @@ abstract class EndPoint {
   // Support (in-app report -> support chat)
   static const String createSupportChat = 'Chat/createSupportChat';
   static const String sendSupportMessage = 'Message/sendSupportMessage';
+
+  // Trip chat (rider <-> captain)
+  static String tripChatMessages(String tripId) => 'TripChat/$tripId/messages';
+
+  // Captain <-> admin chat
+  static const String driverChatMessages = 'DriverChat/messages';
+  static const String driverChatUnread = 'DriverChat/unread-count';
+
+  // Forced / optional app update
+  static const String appVersion = 'AppVersion';
 }
