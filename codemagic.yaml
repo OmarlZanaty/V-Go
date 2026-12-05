@@ -120,16 +120,27 @@ definitions:
       name: Build .ipa
       script: |
         # Build numbers only have to grow; Codemagic's run counter does that.
+        # On failure, rerun verbosely and print the real Xcode errors (flutter's
+        # summary only says "Encountered error while archiving").
         flutter build ipa --release \
           --build-number=$((1000 + BUILD_NUMBER)) \
-          --export-options-plist=/Users/builder/export_options.plist
+          --export-options-plist=/Users/builder/export_options.plist || {
+          flutter build ipa --release -v \
+            --build-number=$((1000 + BUILD_NUMBER)) \
+            --export-options-plist=/Users/builder/export_options.plist > /tmp/ipa_verbose.log 2>&1
+          grep -n -E "error:|Error:|ARCHIVE FAILED|BUILD FAILED|Command .* failed" /tmp/ipa_verbose.log | grep -v "Target Integrity" | head -80
+          exit 1
+        }
   publishing: &publishing
     app_store_connect:
       auth: integration
-      # Builds only upload to App Store Connect; the review submission is done
-      # by hand in ASC after the store screenshots are ready.
+      # Upload + submit for App Store review via the ASC API key (no ASC login
+      # needed). "What's New" comes from release_notes.json in each app folder.
+      # submit_to_testflight must stay false (external beta info never filled in).
       submit_to_testflight: false
-      submit_to_app_store: false
+      submit_to_app_store: true
+      cancel_previous_submissions: true
+      release_type: AFTER_APPROVAL
 
 workflows:
   rider-ios:
@@ -155,6 +166,7 @@ workflows:
       - *build_ipa
     artifacts:
       - build/ios/ipa/*.ipa
+      - /tmp/ipa_verbose.log
     publishing: *publishing
 
   captain-ios:
@@ -180,6 +192,7 @@ workflows:
       - *build_ipa
     artifacts:
       - build/ios/ipa/*.ipa
+      - /tmp/ipa_verbose.log
     publishing: *publishing
 
   rider-android:
