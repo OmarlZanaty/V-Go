@@ -60,6 +60,51 @@ class _PhoneDriverSignupViewState extends State<PhoneDriverSignupView> {
     );
   }
 
+  // Arabic-Indic digits (٠-٩, ۰-۹) -> ASCII, then keep only digits.
+  static String _digitsOnly(String s) {
+    final sb = StringBuffer();
+    for (final r in s.runes) {
+      if (r >= 0x0660 && r <= 0x0669) {
+        sb.writeCharCode(0x30 + r - 0x0660);
+      } else if (r >= 0x06F0 && r <= 0x06F9) {
+        sb.writeCharCode(0x30 + r - 0x06F0);
+      } else if (r >= 0x30 && r <= 0x39) {
+        sb.writeCharCode(r);
+      }
+    }
+    return sb.toString();
+  }
+
+  // Egyptian mobile: 010/011/012/015 + 8 digits, local (01...) or +20 form.
+  static bool _isValidEgyptianPhone(String raw) {
+    var p = raw.replaceAll(RegExp(r'[\s\-]'), '');
+    if (p.startsWith('+')) {
+      p = '+${_digitsOnly(p)}';
+    } else {
+      p = _digitsOnly(p);
+    }
+    if (p.startsWith('0020')) p = '+20${p.substring(4)}';
+    if (p.startsWith('20') && p.length == 12) p = '+$p';
+    if (p.startsWith('01')) p = '+20${p.substring(1)}';
+    return RegExp(r'^\+201[0125]\d{8}$').hasMatch(p);
+  }
+
+  // Plate: 1-3 Arabic letters + 1-4 digits, either order (spaces/dashes ignored).
+  static bool _isValidPlate(String raw) {
+    final s = raw
+        .replaceAll(RegExp(r'[\s\-ـ]'), '')
+        .runes
+        .map((r) {
+          if (r >= 0x0660 && r <= 0x0669) return 0x30 + r - 0x0660;
+          if (r >= 0x06F0 && r <= 0x06F9) return 0x30 + r - 0x06F0;
+          return r;
+        })
+        .map(String.fromCharCode)
+        .join();
+    return RegExp(r'^[ء-ي]{1,3}\d{1,4}$').hasMatch(s) ||
+        RegExp(r'^\d{1,4}[ء-ي]{1,3}$').hasMatch(s);
+  }
+
   void _submit(PhoneAuthCubit cubit) {
     FocusManager.instance.primaryFocus?.unfocus();
     if (!_isNativeSignIn) {
@@ -71,12 +116,24 @@ class _PhoneDriverSignupViewState extends State<PhoneDriverSignupView> {
       }
     }
     if (_name.text.trim().length < 2) return _toast('يرجى إدخال الاسم.');
-    if (_isNativeSignIn && _phone.text.replaceAll(RegExp(r'\D'), '').length < 10) {
-      return _toast('يرجى إدخال رقم هاتف صحيح.');
+    if (!_isValidEgyptianPhone(_isNativeSignIn ? _phone.text : widget.phone)) {
+      return _toast('رقم الموبايل لازم يكون رقم مصري صحيح من 11 رقم');
     }
     if (_gender == null) return _toast('اختار النوع (ذكر أو أنثى).');
+    if (_nationalId.text.trim().isNotEmpty &&
+        _digitsOnly(_nationalId.text).length != 14) {
+      return _toast('رقم البطاقة لازم 14 رقم');
+    }
+    if (_driverLicense.text.trim().isNotEmpty &&
+        _digitsOnly(_driverLicense.text).length != 14) {
+      return _toast('رقم رخصة القيادة لازم 14 رقم');
+    }
     if (_scooterType == 0 && _scooterLicense.text.trim().isEmpty) {
-      return _toast('يرجى إدخال رخصة السكوتر (بنزين).');
+      return _toast('يرجى إدخال رقم لوحة السكوتر (بنزين).');
+    }
+    if (_scooterLicense.text.trim().isNotEmpty &&
+        !_isValidPlate(_scooterLicense.text)) {
+      return _toast('رقم اللوحة لازم يكون حروف عربي وأرقام زي: أ ف ط 1234');
     }
     final fullName = _name.text.trim();
     final email = _email.text.trim().isEmpty ? null : _email.text.trim();
@@ -198,7 +255,7 @@ class _PhoneDriverSignupViewState extends State<PhoneDriverSignupView> {
                   SizedBox(height: 12.h),
                   _field(
                     _scooterLicense,
-                    'رخصة السكوتر',
+                    'رقم لوحة السكوتر (مثال: أ ف ط 1234)',
                     Icons.confirmation_number_outlined,
                   ),
                   SizedBox(height: 12.h),

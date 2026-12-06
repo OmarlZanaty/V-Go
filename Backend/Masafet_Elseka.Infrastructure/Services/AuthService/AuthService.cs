@@ -15,6 +15,7 @@ using Masafet_Elseka.Application.Interfaces;
 using Masafet_Elseka.Application.Interfaces.IPromotionService;
 using Masafet_Elseka.Application.Interfaces.INotificationService;
 using Masafet_Elseka.Application.Response;
+using Masafet_Elseka.Application.Validation;
 using FirebaseAdmin.Auth;
 using Masafet_Elseka.Domain.Entities;
 using Masafet_Elseka.Domain.Enums;
@@ -502,11 +503,14 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
                 if (string.IsNullOrWhiteSpace(model.FullName))
                     return Response<LoginResponseDTO>.Failure("الاسم مطلوب", 400);
 
-                var scooterType = (ScooterType)model.ScooterType;
-                if (scooterType == ScooterType.Gasoline && string.IsNullOrWhiteSpace(model.ScooterLicense))
-                    return Response<LoginResponseDTO>.Failure("يرجى إدخال رخصة السكوتر (بنزين)", 400);
+                var driverCheck = new PhoneRegisterDriverValidator().Validate(model);
+                if (!driverCheck.IsValid)
+                    return Response<LoginResponseDTO>.Failure(driverCheck.Errors[0].ErrorMessage, 400);
 
-                var phone = NormalizePhone(model.Phone);
+                var scooterType = (ScooterType)model.ScooterType;
+                var scooterPlate = EgyptianFormats.NormalizePlate(model.ScooterLicense);
+
+                var phone = EgyptianFormats.NormalizePhone(model.Phone)!;
 
                 var user = await _userManager.Users.FirstOrDefaultAsync(u => u.PhoneNumber == phone);
                 if (user != null)
@@ -543,8 +547,8 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
                         EmailConfirmed = true,
                         Gender = GenderHelper.Normalize(model.Gender)!,
                     GenderConfirmed = true,
-                        NationalId = model.NationalId,
-                        License = model.DriverLicense,
+                        NationalId = EgyptianFormats.NormalizeFourteenDigits(model.NationalId) ?? model.NationalId,
+                        License = EgyptianFormats.NormalizeFourteenDigits(model.DriverLicense) ?? model.DriverLicense,
                         CreatedAt = DateTime.UtcNow,
                     };
 
@@ -563,7 +567,7 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
                 var scooter = new Scooter
                 {
                     DriverId = user.Id,
-                    License = model.ScooterLicense,
+                    License = scooterPlate ?? model.ScooterLicense,
                     Type = scooterType,
                 };
                 await _unitOfWork.Scooters.AddAsync(scooter);
@@ -1297,8 +1301,8 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
                 // Older Google captains were created without a phone — fill it in if sent.
                 if (string.IsNullOrWhiteSpace(user.PhoneNumber) && !string.IsNullOrWhiteSpace(model.Phone))
                 {
-                    var existingPhone = NormalizePhone(model.Phone);
-                    if (!await _userManager.Users.AnyAsync(u => u.PhoneNumber == existingPhone && u.Id != user.Id))
+                    var existingPhone = EgyptianFormats.NormalizePhone(model.Phone);
+                    if (existingPhone != null && !await _userManager.Users.AnyAsync(u => u.PhoneNumber == existingPhone && u.Id != user.Id))
                         user.PhoneNumber = existingPhone;
                 }
 
@@ -1320,12 +1324,12 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
                 }, "كابتن جديد، يرجى إكمال بيانات التسجيل", 200);
 
             var scooterType = (ScooterType)model.ScooterType;
-            if (scooterType == ScooterType.Gasoline && string.IsNullOrWhiteSpace(model.ScooterLicense))
-                return Response<LoginResponseDTO>.Failure("يرجى إدخال رخصة السكوتر (بنزين)", 400);
+            var driverCheck = new GoogleTokenDriverValidator().Validate(model);
+            if (!driverCheck.IsValid)
+                return Response<LoginResponseDTO>.Failure(driverCheck.Errors[0].ErrorMessage, 400);
+            var scooterPlate = EgyptianFormats.NormalizePlate(model.ScooterLicense);
 
-            if (string.IsNullOrWhiteSpace(model.Phone))
-                return Response<LoginResponseDTO>.Failure("يرجى إدخال رقم الهاتف", 400);
-            var captainPhone = NormalizePhone(model.Phone);
+            var captainPhone = EgyptianFormats.NormalizePhone(model.Phone)!;
             if (await _userManager.Users.AnyAsync(u => u.PhoneNumber == captainPhone))
                 return Response<LoginResponseDTO>.Failure("رقم الهاتف مستخدم بالفعل في حساب آخر.", 409);
 
@@ -1343,8 +1347,8 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
                     FullName = model.FullName.Trim(),
                     Gender = GenderHelper.Normalize(model.Gender)!,
                     GenderConfirmed = true,
-                    NationalId = model.NationalId,
-                    License = model.DriverLicense,
+                    NationalId = EgyptianFormats.NormalizeFourteenDigits(model.NationalId) ?? model.NationalId,
+                    License = EgyptianFormats.NormalizeFourteenDigits(model.DriverLicense) ?? model.DriverLicense,
                     ProfilePicture = picture ?? "",
                     CreatedAt = DateTime.UtcNow,
                 };
@@ -1357,8 +1361,8 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
             }
             else
             {
-                if (string.IsNullOrWhiteSpace(user.NationalId)) user.NationalId = model.NationalId;
-                if (string.IsNullOrWhiteSpace(user.License)) user.License = model.DriverLicense;
+                if (string.IsNullOrWhiteSpace(user.NationalId)) user.NationalId = EgyptianFormats.NormalizeFourteenDigits(model.NationalId) ?? model.NationalId;
+                if (string.IsNullOrWhiteSpace(user.License)) user.License = EgyptianFormats.NormalizeFourteenDigits(model.DriverLicense) ?? model.DriverLicense;
                 await _userManager.UpdateAsync(user);
             }
 
@@ -1368,7 +1372,7 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
             await _unitOfWork.Scooters.AddAsync(new Scooter
             {
                 DriverId = user.Id,
-                License = model.ScooterLicense,
+                License = scooterPlate ?? model.ScooterLicense,
                 Type = scooterType,
             });
             await _unitOfWork.SaveAsync();

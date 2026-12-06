@@ -38,6 +38,9 @@ namespace Masafet_Elseka.Application.DTOs.Trip
         public string? ScooterLicense { get; set; }
 
         public DateTime CreatedAt { get; set; }
+        public DateTime? StartTime { get; set; }
+        public DateTime? EndTime { get; set; }
+        public string? CancelReason { get; set; }
         public decimal? DriverRating { get; set; }
         public decimal? Userrating { get; set; }
         // True when the caller already rated this trip, so the app can offer the

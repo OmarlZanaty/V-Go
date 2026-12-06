@@ -14,6 +14,7 @@ using Masafet_Elseka.Application.Interfaces.IRatingService;
 using Masafet_Elseka.Application.Interfaces.ITripService;
 using Masafet_Elseka.Application.Interfaces.User;
 using Masafet_Elseka.Application.Response;
+using Masafet_Elseka.Application.Validation;
 using Masafet_Elseka.Domain.Entities;
 using Masafet_Elseka.Domain.Const;
 using Masafet_Elseka.Infrastructure.Data;
@@ -435,7 +436,13 @@ namespace Masafet_Elseka.Infrastructure.Services.UserService
                 }
 
                 user.FullName = model.Name ?? user.FullName;
-                user.PhoneNumber = model.PhoneNumber ?? user.PhoneNumber;
+                if (!string.IsNullOrWhiteSpace(model.PhoneNumber) && model.PhoneNumber != user.PhoneNumber && NormalizePhone(model.PhoneNumber) != user.PhoneNumber)
+                {
+                    var newPhone = EgyptianFormats.NormalizePhone(model.PhoneNumber);
+                    if (newPhone == null)
+                        return Response<string>.Failure(EgyptianFormats.PhoneMessage, 400);
+                    user.PhoneNumber = newPhone;
+                }
                 var genderError = ApplyGender(user, model.Gender);
                 if (genderError != null)
                     return Response<string>.Failure(genderError, 400);
@@ -542,9 +549,40 @@ namespace Masafet_Elseka.Infrastructure.Services.UserService
                     imgPath = await SaveProfilePictureAsync(model.ProfilePicture);
                 }
 
+                // Same format rules as captain signup, but only for fields the admin is
+                // actually changing, so old records can still be edited and fixed.
+                if (!string.IsNullOrWhiteSpace(model.PhoneNumber) && model.PhoneNumber != user.PhoneNumber && NormalizePhone(model.PhoneNumber) != user.PhoneNumber)
+                {
+                    var newPhone = EgyptianFormats.NormalizePhone(model.PhoneNumber);
+                    if (newPhone == null)
+                        return Response<UpdateAllDTO>.Failure(EgyptianFormats.PhoneMessage, 400);
+                    model.PhoneNumber = newPhone;
+                }
+                if (!string.IsNullOrWhiteSpace(model.NationalId) && model.NationalId != user.NationalId)
+                {
+                    var nid = EgyptianFormats.NormalizeFourteenDigits(model.NationalId);
+                    if (nid == null)
+                        return Response<UpdateAllDTO>.Failure(EgyptianFormats.NationalIdMessage, 400);
+                    model.NationalId = nid;
+                }
+                if (!string.IsNullOrWhiteSpace(model.License) && model.License != user.License)
+                {
+                    var lic = EgyptianFormats.NormalizeFourteenDigits(model.License);
+                    if (lic == null)
+                        return Response<UpdateAllDTO>.Failure(EgyptianFormats.LicenseMessage, 400);
+                    model.License = lic;
+                }
+                if (!string.IsNullOrWhiteSpace(model.ScooterLicense) && model.ScooterLicense != user.Scooter?.License)
+                {
+                    var plate = EgyptianFormats.NormalizePlate(model.ScooterLicense);
+                    if (plate == null)
+                        return Response<UpdateAllDTO>.Failure(EgyptianFormats.PlateMessage, 400);
+                    model.ScooterLicense = plate;
+                }
+
                 user.FullName = model.Name ?? user.FullName;
-                if (!string.IsNullOrWhiteSpace(model.PhoneNumber))
-                    user.PhoneNumber = NormalizePhone(model.PhoneNumber);
+                if (!string.IsNullOrWhiteSpace(model.PhoneNumber) && model.PhoneNumber != user.PhoneNumber && NormalizePhone(model.PhoneNumber) != user.PhoneNumber)
+                    user.PhoneNumber = model.PhoneNumber;
                 var genderError = ApplyGender(user, model.Gender);
                 if (genderError != null)
                     return Response<UpdateAllDTO>.Failure(genderError, 400);
