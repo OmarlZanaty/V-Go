@@ -557,6 +557,8 @@ namespace Masafet_Elseka.Infrastructure.Services.UserService
                     if (newPhone == null)
                         return Response<UpdateAllDTO>.Failure(EgyptianFormats.PhoneMessage, 400);
                     model.PhoneNumber = newPhone;
+                    if (await _context.Users.AnyAsync(u => u.PhoneNumber == newPhone && u.Id != userId))
+                        return Response<UpdateAllDTO>.Failure("رقم الموبايل ده مسجل لحساب تاني", 409);
                 }
                 if (!string.IsNullOrWhiteSpace(model.NationalId) && model.NationalId != user.NationalId)
                 {
