@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/api/api_service.dart';
+import '../../../../core/api/dio_factory.dart';
 import '../../../../core/api/end_points.dart';
 import '../../../../core/cache/cache_helper.dart';
 import '../../../../core/di/di.dart';
@@ -45,6 +46,10 @@ class _GenderGateViewState extends State<GenderGateView> {
       ok = true;
     } on DioException catch (e) {
       // 409 = already confirmed on the server: just continue.
+      if (e.response?.statusCode == 401) {
+        await TokenService().signOutOnce();
+        return;
+      }
       ok = e.response?.statusCode == 409;
       if (!ok && mounted) {
         errorToast(context, 'حدث خطأ', 'تعذر حفظ النوع، حاول مرة أخرى.');
@@ -96,6 +101,10 @@ class _GenderGateViewState extends State<GenderGateView> {
                 _busy
                     ? const CustomLoadingWidget()
                     : CustomButton(text: 'متابعة', onPressed: _submit),
+                TextButton(
+                  onPressed: _busy ? null : () => TokenService().signOutOnce(),
+                  child: const Text('تسجيل الخروج'),
+                ),
               ],
             ),
           ),

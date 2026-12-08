@@ -5,6 +5,7 @@ import 'extensions.dart';
 
 /// Riders whose gender isn't confirmed yet must pick it before reaching the app.
 bool needsGenderConfirmation() =>
+    AppConstants.kToken.isNotEmpty &&
     AppConstants.kRole == UserRole.client.capitalized &&
     !CacheHelper.getBool(AppConstants.genderConfirmed);
 

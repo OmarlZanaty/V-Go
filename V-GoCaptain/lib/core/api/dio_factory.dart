@@ -80,9 +80,10 @@ class DioFactory {
           return handler.next(error);
         }
         final alreadyRetried = error.requestOptions.extra['retried'] == true;
-        if (error.response?.statusCode == 401 &&
-            !alreadyRetried &&
-            (await _tokenService.getRefreshToken()).isNotEmpty) {
+        final is401 = error.response?.statusCode == 401;
+        final hasRefreshToken =
+            (await _tokenService.getRefreshToken()).isNotEmpty;
+        if (is401 && !alreadyRetried && hasRefreshToken) {
           try {
             await _tokenService.refreshToken();
             final accessToken = await _tokenService.getAccessToken();
@@ -94,6 +95,16 @@ class DioFactory {
           } catch (_) {
             return handler.next(error);
           }
+        }
+        // 401 with no refresh token: dead session (e.g. secure storage came
+        // back empty). Only sign out if a session was supposed to exist
+        // (role or token set) so pre-login 401s (wrong password) never navigate.
+        if (is401 &&
+            !alreadyRetried &&
+            !hasRefreshToken &&
+            (AppConstants.kRole.isNotEmpty ||
+                AppConstants.kToken.isNotEmpty)) {
+          await _tokenService.signOutOnce();
         }
         return handler.next(error);
       },

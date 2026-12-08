@@ -31,6 +31,7 @@ import '../../features/verification/data/repo/verification_repo.dart';
 import '../../features/verification/presentation/cubit/verification_cubit.dart';
 import '../../features/verification/presentation/views/verification_view.dart';
 import '../../features/auth/presentation/views/gender_gate_view.dart';
+import '../api/dio_factory.dart';
 import '../cache/cache_helper.dart';
 import '../di/di.dart';
 import '../services/realtime_service.dart';
@@ -42,6 +43,11 @@ class AppRouter {
 
   /// Decide the first screen: home if a token is already cached, else login.
   static String initialRoute() {
+    // Stale prefs without a token (e.g. restored backup): clear and go to login.
+    if (AppConstants.kToken.isEmpty && AppConstants.kRole.isNotEmpty) {
+      AppConstants.kRole = '';
+      TokenService().clearTokens();
+    }
     return AppConstants.kToken.isNotEmpty
         ? Routes.captainHomeViewRoute
         : Routes.phoneLoginViewRoute;

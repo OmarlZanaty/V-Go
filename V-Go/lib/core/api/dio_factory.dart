@@ -105,6 +105,17 @@ class DioFactory {
         if (is401 && alreadyRetried) {
           await _tokenService.signOutOnce();
         }
+        // 401 with no refresh token: the session is dead (e.g. secure storage
+        // came back empty). Only sign out if a session was supposed to exist
+        // (role or token set); pre-login 401s (wrong password) have neither,
+        // so they never trigger navigation.
+        if (is401 &&
+            !alreadyRetried &&
+            !hasRefreshToken &&
+            (AppConstants.kRole.isNotEmpty ||
+                AppConstants.kToken.isNotEmpty)) {
+          await _tokenService.signOutOnce();
+        }
         return handler.next(error);
       },
     );
@@ -151,6 +162,7 @@ class TokenService {
     ]);
     AppConstants.kUserId = '';
     AppConstants.kRole = '';
+    AppConstants.kToken = '';
   }
 
   Future<void> signOutOnce() async {

@@ -48,6 +48,7 @@ import '../../features/trips/presentation/views/trip_details_view.dart';
 import '../cache/cache_helper.dart';
 import '../di/di.dart';
 import '../helpers/extensions.dart';
+import '../api/dio_factory.dart';
 import '../utils/app_constants.dart';
 import '../utils/logic/chat_cubit/chat_cubit.dart';
 import '../utils/logic/notification_cubit/notification_cubit.dart';
@@ -437,6 +438,13 @@ class AppRouter {
   static String initialRoute() {
     if (!CacheHelper.getBool(AppConstants.showOnboardingBefore)) {
       return Routes.onboraingViewRoute;
+    }
+    // Stale session (e.g. prefs restored by backup but secure storage empty):
+    // a role without a token can never authenticate, so clear it and go to login.
+    if (AppConstants.kRole.isNotEmpty && AppConstants.kToken.isEmpty) {
+      AppConstants.kRole = '';
+      TokenService().clearTokens();
+      return Routes.accountTypeViewRoute;
     }
     if (needsGenderConfirmation()) {
       return Routes.genderGateViewRoute;
