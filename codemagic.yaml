@@ -208,7 +208,7 @@ workflows:
       groups:
         - vgo_rider_firebase
       vars:
-        VERSION_NAME: 1.0.20
+        VERSION_NAME: 1.0.21
     scripts:
       - *android_keystore
       - *google_services

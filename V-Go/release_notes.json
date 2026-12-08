@@ -1,10 +1,10 @@
 [
   {
     "language": "ar-SA",
-    "text": "إصلاح مشكلة تسجيل الدخول اللي كانت بتوقف التطبيق على شاشة اختيار النوع، وتحسينات في الأداء."
+    "text": "بحث أدق عن الأماكن، إصلاح مشكلة تسجيل الدخول اللي كانت بتوقف التطبيق على شاشة اختيار النوع، وتحسينات في الأداء."
   },
   {
     "language": "en-US",
-    "text": "Fixed a sign-in issue that could leave the app stuck on the gender screen, plus performance improvements."
+    "text": "Better place search, a fix for a sign-in issue that could leave the app stuck on the gender screen, plus performance improvements."
   }
 ]
