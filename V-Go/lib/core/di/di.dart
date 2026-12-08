@@ -72,7 +72,11 @@ void setupGetIt() {
   getIt.registerLazySingleton<MapService>(() => MapService(mapDio));
   // map repo
   getIt.registerLazySingleton<MapRepo>(
-    () => MapRepo(locationService: getIt(), mapService: getIt()),
+    () => MapRepo(
+      locationService: getIt(),
+      mapService: getIt(),
+      apiServices: getIt<ApiServices>(),
+    ),
   );
   // driver repo
   getIt.registerLazySingleton<DriverRepo>(() => DriverRepo(getIt(), getIt()));

@@ -396,6 +396,10 @@ class MapService {
   // Prefix for suggestions that already carry their coordinates (Photon), so
   // getPlaceLocation needs no extra lookup.
   static const String _latLngPlacePrefix = 'latlng:';
+
+  /// True for Photon/curated suggestions whose id already carries lat,lng.
+  static bool isLatLngPlaceId(String placeId) =>
+      placeId.startsWith(_latLngPlacePrefix);
   // Coordinates taken from OpenStreetMap (checked 2026-10-14).
   static const List<_KnownSuezPlace> _knownSuezPlaces = [
     _KnownSuezPlace('ميدان الأربعين، السويس', 29.9733, 32.5486),

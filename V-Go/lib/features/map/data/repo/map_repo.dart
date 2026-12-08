@@ -1,5 +1,7 @@
 import 'dart:developer';
 
+import '../../../../core/api/api_service.dart';
+import '../../../../core/api/end_points.dart';
 import '../../../../core/services/location_service.dart';
 import '../../../../core/services/map_service.dart';
 import '../../../../core/utils/model/edit_distance_result_model.dart';
@@ -11,7 +13,13 @@ class MapRepo {
   final LocationService locationService;
   final MapService mapService;
 
-  MapRepo({required this.locationService, required this.mapService});
+  final ApiServices apiServices;
+
+  MapRepo({
+    required this.locationService,
+    required this.mapService,
+    required this.apiServices,
+  });
 
   Future<LocationModel> getCurrentLocation() async {
     return await locationService.getCurrentLocation();
@@ -43,6 +51,7 @@ class MapRepo {
   static const _providerCooldown = Duration(minutes: 5);
   DateTime? _googleDownUntil;
   DateTime? _osrmDownUntil;
+  DateTime? _placesBackendDownUntil;
 
   bool _isDown(DateTime? until) =>
       until != null && DateTime.now().isBefore(until);
@@ -87,17 +96,36 @@ class MapRepo {
     double? originLat,
     double? originLng,
   }) async {
-    if (!_isDown(_googleDownUntil)) {
+    // Backend Google Places proxy first (server key). Any failure (401/429/
+    // 424/timeout) or an empty answer falls back to Photon/Nominatim + the
+    // curated Suez list.
+    if (!_isDown(_placesBackendDownUntil)) {
       try {
-        return await mapService.getPlaceSuggestions(
-          query,
-          sessionToken,
-          originLat: originLat,
-          originLng: originLng,
+        final data = await apiServices.get(
+          EndPoint.placesAutocomplete,
+          queryParameters: {
+            'q': query,
+            'session': sessionToken,
+            if (originLat != null && originLng != null) ...{
+              'lat': originLat,
+              'lng': originLng,
+            },
+          },
         );
+        if (data is List) {
+          final list = <PlaceSuggestionModel>[
+            for (final p in data)
+              if (p is Map && p['placeId'] is String && p['description'] is String)
+                PlaceSuggestionModel(
+                  placeId: p['placeId'] as String,
+                  description: p['description'] as String,
+                ),
+          ];
+          if (list.isNotEmpty) return list;
+        }
       } catch (e) {
-        log('Google places failed, using Photon: $e');
-        _googleDownUntil = DateTime.now().add(_providerCooldown);
+        log('Places backend failed, using Photon: $e');
+        _placesBackendDownUntil = DateTime.now().add(_providerCooldown);
       }
     }
     return await mapService.getPhotonSuggestions(
@@ -108,6 +136,20 @@ class MapRepo {
   }
 
   Future<LocationModel> getPlaceLocation(String placeId) async {
+    // Photon/curated ids carry their own lat,lng; only Google ids need the backend.
+    if (!MapService.isLatLngPlaceId(placeId)) {
+      try {
+        final data = await apiServices.get(EndPoint.placeLocation(placeId));
+        if (data is Map && data['lat'] is num && data['lng'] is num) {
+          return LocationModel(
+            latitude: (data['lat'] as num).toDouble(),
+            longitude: (data['lng'] as num).toDouble(),
+          );
+        }
+      } catch (e) {
+        log('Places location via backend failed: $e');
+      }
+    }
     return await mapService.getPlaceLocation(placeId);
   }
 

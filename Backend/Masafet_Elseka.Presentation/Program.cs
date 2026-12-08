@@ -278,6 +278,9 @@ builder.Services.AddScoped<Masafet_Elseka.Application.Common.OTP>();
 #region HttpClient
 
 builder.Services.AddHttpClient();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(sp => new Masafet_Elseka.Presentation.Places.PlacesQuota(
+    sp.GetRequiredService<IConfiguration>().GetValue("GooglePlaces:DailyLimit", 300), sp.GetRequiredService<TimeProvider>()));
 
 #endregion
 

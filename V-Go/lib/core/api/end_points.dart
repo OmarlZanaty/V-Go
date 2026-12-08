@@ -14,6 +14,10 @@ abstract class EndPoint {
   static const String redeemPromotion = 'Promotions/redeem';
 
   static const String setGender = 'User/gender';
+
+  // Google Places proxy (server key; the app key can't call Google directly).
+  static const String placesAutocomplete = 'Places/autocomplete';
+  static String placeLocation(String placeId) => 'Places/$placeId/location';
   static const String login = 'Auth/login';
   static const String phoneLogin = 'Auth/phone-login'; // phone + password
   static const String phoneRegister = 'Auth/phone-register'; // phone + password
