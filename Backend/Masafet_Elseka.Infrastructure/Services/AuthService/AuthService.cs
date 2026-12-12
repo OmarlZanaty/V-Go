@@ -1083,9 +1083,11 @@ namespace Masafet_Elseka.Infrastructure.Services.AuthService
             "792221536894-v457jh2lamlvstq5nrv5vte758a7ifpa.apps.googleusercontent.com", // Captain Android
         };
 
-        private string[] GetGoogleAudiences()
+        private string[] GetGoogleAudiences() => ResolveGoogleAudiences(_config["Google:WebClientId"]);
+
+        // Shared with the payout-account re-auth so both accept exactly the same audiences.
+        internal static string[] ResolveGoogleAudiences(string? configured)
         {
-            var configured = _config["Google:WebClientId"];
             if (string.IsNullOrWhiteSpace(configured) || GoogleAllowedAudiences.Contains(configured))
                 return GoogleAllowedAudiences;
             return GoogleAllowedAudiences.Append(configured).ToArray();

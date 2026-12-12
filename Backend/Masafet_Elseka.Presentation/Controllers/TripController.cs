@@ -74,11 +74,11 @@ namespace Masafet_Elseka.Presentation.Controllers
         }
 
         [HttpGet("GetAllPendingTrips")]
-        public async Task<IActionResult> GetPendingTrips()
+        public async Task<IActionResult> GetPendingTrips([FromQuery] double? lat = null, [FromQuery] double? lng = null)
         {
             // Captains get only same-gender riders' trips; staff see everything.
             var forDriverId = User.IsInRole("Driver") && !IsPrivileged ? (CurrentUserId ?? "__none__") : null;
-            var response = await _tripService.GetPendingTrips(forDriverId);
+            var response = await _tripService.GetPendingTrips(forDriverId, lat, lng);
             if (response.IsSuccess)
             {
                 return StatusCode(response.StatusCode, response.Data);

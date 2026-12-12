@@ -1,11 +1,9 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:v_go_captain/core/maps/csb_map.dart';
 
 void main() {
-  test('map style is valid JSON', () {
-    expect(jsonDecode(vgoMapStyle), isA<List>());
+  test("map uses Google's default style (all labels shown)", () {
+    expect(vgoMapStyle, isNull);
   });
 
   test('navigation camera pose passes through the facade unchanged', () {

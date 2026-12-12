@@ -45,6 +45,7 @@ class TripService {
   Function(List<Object?>?)? tripTakenByAnotherDriver;
   Function(List<Object?>?)? tripPaymentUpdated;
   Function(List<Object?>?)? tripPaymentRefused;
+  Function(List<Object?>?)? driverCancelledTrip;
 
   /// Fired after the socket transparently reconnects, so callers can re-sync the
   /// current trip (SignalR never replays messages missed while disconnected).
@@ -188,6 +189,12 @@ class TripService {
     _hubConnection.on('TripPaymentRefused', (args) {
       tripPaymentRefused?.call(args);
       log('TripPaymentRefused received in Client: $args', name: 'TripService');
+    });
+
+    // The captain cancelled an accepted trip: it went back to searching.
+    _hubConnection.on('DriverCancelledTrip', (args) {
+      driverCancelledTrip?.call(args);
+      log('DriverCancelledTrip received in Client: $args', name: 'TripService');
     });
 
     // Admin blocked this account while signed in.

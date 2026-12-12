@@ -20,7 +20,8 @@
         <!-- Google Maps SDK key (required for map tiles to render). -->
         <meta-data android:name="com.google.android.geo.API_KEY"
               android:value="${MAPS_API_KEY}"/>
-        <!-- FCM: route background/terminated notifications to the high-priority channel. -->
+        <!-- FCM: pushes that name no channel use the general channel; trip offers
+             name "trip_offers_v2" (trip_ring sound) from the backend. -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id"
               android:value="trip_offers"/>
         <activity

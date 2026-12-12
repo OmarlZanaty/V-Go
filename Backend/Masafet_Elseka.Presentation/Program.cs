@@ -222,6 +222,7 @@ builder.Services.AddSignalR(options =>
 builder.Services.AddHostedService<DriverStatusSyncService>();
 builder.Services.AddHostedService<PreAuthExpiryService>();
 builder.Services.AddHostedService<StaleTripExpiryService>();
+builder.Services.AddHostedService<PendingTripTimeoutService>();
 builder.Services.AddHostedService<CollectionCycleService>();
 
 #endregion

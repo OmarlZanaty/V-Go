@@ -12,7 +12,9 @@ abstract class FinanceRepo {
     required String method,
     required String account,
     required String accountName,
-    required String password,
+    String? password,
+    String? googleIdToken,
+    String? appleIdentityToken,
   });
   Future<FinanceSettlementCheckout> createSettlement();
   Future<void> confirmPaymentCallback(String redirectUrl);

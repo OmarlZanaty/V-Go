@@ -49,7 +49,9 @@ class FinanceRepoImpl implements FinanceRepo {
     required String method,
     required String account,
     required String accountName,
-    required String password,
+    String? password,
+    String? googleIdToken,
+    String? appleIdentityToken,
   }) async {
     ApiEnvelope.data(
       await _api.put(
@@ -58,7 +60,10 @@ class FinanceRepoImpl implements FinanceRepo {
           'method': method,
           'account': account,
           'accountName': accountName,
-          'password': password,
+          if (password != null && password.isNotEmpty) 'password': password,
+          if (googleIdToken != null) 'googleIdToken': googleIdToken,
+          if (appleIdentityToken != null)
+            'appleIdentityToken': appleIdentityToken,
         },
       ),
     );

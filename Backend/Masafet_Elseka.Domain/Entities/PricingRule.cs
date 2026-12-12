@@ -10,6 +10,9 @@ namespace Masafet_Elseka.Domain.Entities
     {
         public int Id { get; set; }
         public decimal PricePerKm { get; set; } = 0;
+        // Smallest fare for any trip (EGP). Admin-editable, default 15.
+        [System.ComponentModel.DataAnnotations.Schema.Column(TypeName = "decimal(18,2)")]
+        public decimal MinimumFare { get; set; } = 15;
         public decimal DriverCommissionPercentage { get; set; } = 0;
         public DateTime LastUpdated { get; set; }
 

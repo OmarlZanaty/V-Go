@@ -5,7 +5,8 @@ abstract class TripRepo {
   Future<List<TripModel>> getMyTrips();
 
   /// Unassigned trips currently waiting for a driver (status == Pending).
-  Future<List<TripModel>> getPendingTrips();
+  /// With [lat]/[lng] the server returns only trips inside the dispatch radius.
+  Future<List<TripModel>> getPendingTrips({double? lat, double? lng});
 
   /// Asks the backend to reconcile this trip's card payment with Paymob (recovers
   /// a missed webhook). Best-effort; errors are swallowed.

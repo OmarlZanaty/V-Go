@@ -40,8 +40,13 @@ class TripRepoImpl implements TripRepo {
   }
 
   @override
-  Future<List<TripModel>> getPendingTrips() async {
-    final response = await _apiServices.get(EndPoint.allPendingTrips);
+  Future<List<TripModel>> getPendingTrips({double? lat, double? lng}) async {
+    final response = await _apiServices.get(
+      EndPoint.allPendingTrips,
+      queryParameters: (lat != null && lng != null)
+          ? {'lat': lat, 'lng': lng}
+          : null,
+    );
     final list = response is List
         ? response
         : (response is Map

@@ -293,6 +293,17 @@ namespace Masafet_Elseka.Infrastructure.Hubs
                 if (trip == null || trip.Status != TripStatus.Pending)
                     return Response<string>.Failure("الرحلة غير موجودة أو ليست في حالة انتظار", 404);
 
+                // A captain can only assign a trip to himself: ignore a client-sent driverId
+                // unless the caller is staff (admin/dispatcher assigning on someone's behalf).
+                var assignCallerId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                var assignCallerIsStaff = Context.User?.IsInRole("Admin") == true || Context.User?.IsInRole("Dispatcher") == true;
+                if (!assignCallerIsStaff)
+                {
+                    if (string.IsNullOrEmpty(assignCallerId))
+                        return Response<string>.Failure("غير مصرح", 401);
+                    driverId = assignCallerId;
+                }
+
                 var driver = await _context.Users.Include(u => u.Scooter)
                     .FirstOrDefaultAsync(u => u.Id == driverId);
                 if (driver == null || !await _userManager.IsInRoleAsync(driver, "Driver"))
@@ -315,6 +326,23 @@ namespace Masafet_Elseka.Infrastructure.Hubs
                     .FirstOrDefaultAsync();
                 if (!GenderHelper.IsCompatible(tripClientGender, driver.Gender))
                     return Response<string>.Failure("هذه الرحلة غير متاحة لك", 403);
+
+                // Radius: a captain can only take a trip near him, on every path (offer push,
+                // pending list, and here). Sent coordinates win when real, else the cached GPS.
+                var isStaffCaller = Context.User?.IsInRole("Admin") == true || Context.User?.IsInRole("Dispatcher") == true;
+                if (!isStaffCaller)
+                {
+                    var cachedStatus = _driverService.GetCachedDriverStatus(driverId);
+                    var here = DispatchRadiusRule.Resolve(
+                        DispatchRadiusRule.ParseCoordinate(latitude), DispatchRadiusRule.ParseCoordinate(longitude),
+                        cachedStatus?.Latitude, cachedStatus?.Longitude);
+                    if (here == null)
+                        return Response<string>.Failure(DispatchRadiusRule.NoLocationMessage, 400);
+                    var radiusKm = await _dispatch.GetRadiusKmAsync();
+                    var pickupKm = DispatchRadiusRule.DistanceKm(trip.StartLat, trip.StartLng, here.Value.Lat, here.Value.Lng);
+                    if (!DispatchRadiusRule.IsWithinAcceptRadius(pickupKm, radiusKm))
+                        return Response<string>.Failure(DispatchRadiusRule.TooFarMessage, 403);
+                }
 
                 trip.Status = TripStatus.Accepted;
 
@@ -339,22 +367,26 @@ namespace Masafet_Elseka.Infrastructure.Hubs
                 userTrip.ForEach(ut => ut.IsApproved = true);
 
                 await _driverService.UpdateAvailability(driverId, false);
-                await _driverService.SetDriverStatusToCache(new DriverStatusDTO
-                {
-                    DriverId = driver.Id,
-                    IsAvailable = false,
-                });
 
                 try
                 {
-                    await _unitOfWork.SaveAsync(); 
+                    await _unitOfWork.SaveAsync();
                    await transaction.CommitAsync();
                 }
                 catch (DbUpdateConcurrencyException)
                 {
                    await transaction.RollbackAsync();
+                    // Lost the race (another captain, the rider, or the pending-timeout sweep).
                     return Response<string>.Failure("تم قبول الرحلة من قبل سائق آخر بالفعل", 409);
                 }
+
+                // Only after the commit: marking the captain busy in the cache before it would
+                // leave a captain who lost the race "unavailable" (no offers) until his next push.
+                await _driverService.SetDriverStatusToCache(new DriverStatusDTO
+                {
+                    DriverId = driver.Id,
+                    IsAvailable = false,
+                });
 
                 await NotifyClientTripApproved(clientInTrip.UserId, trip, driver,latitude?? "30.0444", longitude?? "31.2357");
                 await NotifyAdminTripApproved(clientInTrip, trip, driver);
@@ -594,6 +626,7 @@ namespace Masafet_Elseka.Infrastructure.Hubs
 
                 _context.UserTrips.Remove(driverInTrip);
                 trip.Status = TripStatus.Pending;
+                trip.PendingSince = DateTime.Now.ToEgyptTime();
                 clientInTrip.IsApproved = false;
                 // One atomic save checks Trip.RowVersion and removes the old assignment.
                 await _context.SaveChangesAsync();
@@ -647,6 +680,20 @@ namespace Masafet_Elseka.Infrastructure.Hubs
                     });
                 await _tripService.SetTripToCache(tripResponse);
 
+                // Tell the rider the captain pulled out (own event + push), best effort.
+                try
+                {
+                    const string msg = "الكابتن ألغى الرحلة، بندورلك على كابتن تاني";
+                    await Clients.Group(HubGroups.User(clientInTrip.UserId))
+                        .SendAsync(HubEvents.DriverCancelledTrip, new { TripId = tripId, Message = msg });
+                    await _notificationService.SendNotificationToUserAsync(clientInTrip.UserId,
+                        "الكابتن ألغى الرحلة", msg,
+                        new Dictionary<string, string> { ["type"] = "driver_cancelled", ["tripId"] = tripId });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error notifying rider about driver cancellation for trip {TripId}", tripId);
+                }
                 try
                 {
                     await SendCurrentTripInScope(clientInTrip.UserId, UserTripRole.Client);
@@ -847,17 +894,12 @@ namespace Masafet_Elseka.Infrastructure.Hubs
                 if (d.DriverId == excludeDriverId)
                     continue;
 
-                // Driver has no cached GPS fix yet (just went online): include them
-                // rather than dropping. Computing distance from (0,0) would push them
-                // ~4500km out, past the threshold, so they'd silently get no offers.
-                if (d.Latitude == null || d.Longitude == null)
-                {
-                    availableDrivers.Add(d);
+                // No cached GPS fix => no offer (they get pending trips as soon as a fix arrives).
+                if (!DispatchRadiusRule.IsRealLocation(d.Latitude, d.Longitude))
                     continue;
-                }
                 var distance = GeoHelper.CalculateDistance(
                     request.StartLat, request.StartLng, d.Latitude.Value, d.Longitude.Value);
-                if (distance <= radiusKm)
+                if (DispatchRadiusRule.IsWithinOfferRadius(distance, radiusKm))
                 {
                     availableDrivers.Add(d);
                 }
@@ -915,7 +957,8 @@ namespace Masafet_Elseka.Infrastructure.Hubs
                         driver.DriverId);
                 }
                 await _notificationService.SendNotificationToUserAsync(driver.DriverId,
-                    "طلب رحلة جديد", $"يوجد طلب رحلة جديد بمبلغ {tripOffer.Price}.");
+                    "طلب رحلة جديد", $"يوجد طلب رحلة جديد بمبلغ {tripOffer.Price}.",
+                    new Dictionary<string, string> { ["type"] = "trip_offer", ["tripId"] = trip.Id ?? "" });
             }
             try
             {

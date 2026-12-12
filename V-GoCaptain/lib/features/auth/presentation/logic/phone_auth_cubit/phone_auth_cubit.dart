@@ -1,3 +1,4 @@
+import '../../../../../core/utils/crash_user.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -417,6 +418,7 @@ class PhoneAuthCubit extends Cubit<PhoneAuthState> {
     await CacheHelper.setData(key: AppConstants.profileImage, value: pic);
     AppConstants.kToken = token;
     AppConstants.kUserId = userId;
+    setCrashlyticsUser(userId);
     AppConstants.kRole = role;
     AppConstants.kUserName = name;
     AppConstants.kProfileImage = pic;

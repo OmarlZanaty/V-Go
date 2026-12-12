@@ -30,6 +30,7 @@ enum RealTimeTripStatus {
   tripEndedForClientReceived,
   tripEndedForDriverReceived,
   tripCanceledReceived,
+  driverCancelledTripReceived,
   arrivedDriverToClientLoading,
   arrivedDriverToClientSuccess,
   arrivedDriverToClientFailure,

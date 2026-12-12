@@ -174,25 +174,6 @@ class _VgoMapState extends State<VgoMap> {
   }
 }
 
-/// Light, clean Google map style: calm colours, no business POIs or transit
-/// clutter, so the route and pins stand out.
-const String vgoMapStyle = '''
-[
-  {"elementType":"geometry","stylers":[{"color":"#f5f5f5"}]},
-  {"elementType":"labels.icon","stylers":[{"visibility":"off"}]},
-  {"elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},
-  {"elementType":"labels.text.stroke","stylers":[{"color":"#f5f5f5"}]},
-  {"featureType":"administrative.land_parcel","elementType":"labels.text.fill","stylers":[{"color":"#bdbdbd"}]},
-  {"featureType":"poi","stylers":[{"visibility":"off"}]},
-  {"featureType":"poi.park","elementType":"geometry","stylers":[{"visibility":"on"},{"color":"#e5f0e0"}]},
-  {"featureType":"poi.park","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},
-  {"featureType":"road","elementType":"geometry","stylers":[{"color":"#ffffff"}]},
-  {"featureType":"road.arterial","elementType":"labels.text.fill","stylers":[{"color":"#757575"}]},
-  {"featureType":"road.highway","elementType":"geometry","stylers":[{"color":"#fde9c9"}]},
-  {"featureType":"road.highway","elementType":"labels.text.fill","stylers":[{"color":"#616161"}]},
-  {"featureType":"road.local","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]},
-  {"featureType":"transit","stylers":[{"visibility":"off"}]},
-  {"featureType":"water","elementType":"geometry","stylers":[{"color":"#c9dff2"}]},
-  {"featureType":"water","elementType":"labels.text.fill","stylers":[{"color":"#9e9e9e"}]}
-]
-''';
+/// Intentionally null: use Google's DEFAULT map style so every street name,
+/// neighbourhood label and POI is shown (the old custom style hid them).
+const String? vgoMapStyle = null;

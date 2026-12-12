@@ -357,6 +357,7 @@ class RealTimeTripCubit extends Cubit<RealTimeTripState>
     _listenForTripPaymentUpdated();
     _listenForTripPaymentRefused();
     _listenForTripCancelledForClient();
+    _listenForDriverCancelledTrip();
     _listenForReceiveDriverLocation();
     _listenForNoCurrentTrip();
   }
@@ -628,6 +629,7 @@ class RealTimeTripCubit extends Cubit<RealTimeTripState>
           status: RealTimeTripStatus.tripCanceledReceived,
           resetCurrentTrip: true,
           tripStatus: 'Canceled',
+          errorMessage: 'تم إلغاء الرحلة',
         ),
       );
     };
@@ -635,13 +637,72 @@ class RealTimeTripCubit extends Cubit<RealTimeTripState>
 
   void _listenForTripCancelledForClient() {
     _tripService.tripCanceledForClient = (data) {
-      if (data.isNullOrEmpty()) return;
-      final tripStatus = (data![0] as Map<String, dynamic>)['status'] as String;
+      if (data.isNullOrEmpty() || data![0] is! Map) return;
+      final map = Map<String, dynamic>.from(data[0] as Map);
+      // Ignore a cancel for a different trip than the one on screen.
+      final tripId = (map['tripId'] ?? map['TripId'])?.toString() ?? '';
+      final activeId = state.currentTrip?.tripId ?? state.tripId;
+      if (tripId.isNotEmpty && activeId.isNotEmpty && tripId != activeId) {
+        return;
+      }
+      final tripStatus =
+          (map['status'] ?? map['Status'])?.toString() ?? 'Canceled';
+      final reason =
+          (map['cancelReason'] ??
+                  map['CancelReason'] ??
+                  map['reason'] ??
+                  map['Reason'] ??
+                  map['message'] ??
+                  map['Message'])
+              ?.toString() ??
+          '';
+      final String message;
+      if (reason.contains('لم يتم العثور على كابتن')) {
+        message = 'مفيش كابتن متاح دلوقتي، جرّب تاني';
+      } else if (reason.trim().isNotEmpty) {
+        message = reason;
+      } else {
+        message = 'تم إلغاء الرحلة';
+      }
       emit(
         state.copyWith(
           status: RealTimeTripStatus.tripCanceledReceived,
           resetCurrentTrip: true,
           tripStatus: tripStatus,
+          errorMessage: message,
+        ),
+      );
+    };
+  }
+
+  /// The captain cancelled an accepted trip: the server put it back to
+  /// searching. Clear the captain's data and go back to "searching".
+  void _listenForDriverCancelledTrip() {
+    _tripService.driverCancelledTrip = (data) {
+      if (AppConstants.kRole == 'Driver') return;
+      final payload = data.isNullOrEmpty() || data![0] is! Map
+          ? const <String, dynamic>{}
+          : Map<String, dynamic>.from(data[0] as Map);
+      final tripId = (payload['tripId'] ?? payload['TripId'])?.toString();
+      final activeId = state.currentTrip?.tripId ?? state.tripId;
+      if (tripId != null &&
+          tripId.isNotEmpty &&
+          activeId.isNotEmpty &&
+          tripId != activeId) {
+        return;
+      }
+      final rawMessage = (payload['message'] ?? payload['Message'])
+          ?.toString()
+          .trim();
+      final message = (rawMessage == null || rawMessage.isEmpty)
+          ? 'الكابتن ألغى الرحلة، بندورلك على كابتن تاني'
+          : rawMessage;
+      emit(
+        state.copyWith(
+          status: RealTimeTripStatus.driverCancelledTripReceived,
+          tripStatus: 'Pending',
+          resetCurrentTrip: true,
+          errorMessage: message,
         ),
       );
     };

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -25,15 +26,27 @@ class FirebaseNotificationService {
 
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
 
+  /// Data["type"] of a new-trip offer push (backend contract).
+  static const String tripOfferType = 'trip_offer';
+
+  /// Trip ids of "trip_offer" pushes received while the app is in the
+  /// foreground. The home cubit listens and fetches the offer if the socket
+  /// missed it; the in-app ring is the only ring source in the foreground.
+  static final StreamController<String> _tripOfferPushes =
+      StreamController<String>.broadcast();
+  static Stream<String> get tripOfferPushes => _tripOfferPushes.stream;
+
   Future<void> initialize() async {
     FirebaseMessaging.onMessage.listen(_onForegroundMessage);
     FirebaseMessaging.onMessageOpenedApp.listen(_onMessageOpened);
 
     try {
+      // sound: false — on iOS a foreground trip offer would otherwise play the
+      // APNs trip_ring on top of the in-app ring loop (double ringing).
       await _messaging.setForegroundNotificationPresentationOptions(
         alert: false,
         badge: true,
-        sound: true,
+        sound: false,
       );
     } catch (e) {
       log('FCM foreground presentation setup failed: $e');
@@ -75,6 +88,10 @@ class FirebaseNotificationService {
       final tripId = message.data['tripId']?.toString() ?? '';
       if (TripChatService.instance.onPush(tripId)) return;
     }
+    final isTripOffer = type == tripOfferType;
+    if (isTripOffer) {
+      _tripOfferPushes.add(message.data['tripId']?.toString() ?? '');
+    }
     final n = message.notification;
     if (n != null) {
       final shown = InAppNotificationBanner.show(
@@ -82,9 +99,12 @@ class FirebaseNotificationService {
         body: n.body ?? '',
       );
       if (defaultTargetPlatform == TargetPlatform.android || !shown) {
+        // Trip offers are silent here: the in-app loop does the ringing.
         LocalNotificationService().showNotification(
           title: n.title ?? 'رحلة جديدة',
           body: n.body ?? '',
+          tripOffer: isTripOffer,
+          silent: isTripOffer,
         );
       }
     }

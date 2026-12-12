@@ -28,11 +28,17 @@ namespace Masafet_Elseka.Infrastructure.Services.PricingRoleService
                     return Response<string>.Failure("سعر الكيلو يجب أن يكون أكبر من صفر", 400);
                 }
 
+                if (model.MinimumFare.HasValue && (model.MinimumFare.Value < 0 || model.MinimumFare.Value > 1000))
+                {
+                    return Response<string>.Failure("الحد الأدنى لأجرة الرحلة يجب أن يكون بين 0 و 1000", 400);
+                }
+
                 var existing = await unitOfWork.PricingRules.GetFirstOrDefaultAsync();
 
                 if (existing != null)
                 {
                     existing.PricePerKm = model.PricePerKillo;
+                    if (model.MinimumFare.HasValue) existing.MinimumFare = model.MinimumFare.Value;
                     existing.LastUpdated = DateTime.Now.ToEgyptTime();
                     await unitOfWork.SaveAsync();
                 }
@@ -41,6 +47,7 @@ namespace Masafet_Elseka.Infrastructure.Services.PricingRoleService
                     var priceModel = new PricingRule
                     {
                         PricePerKm = model.PricePerKillo,
+                        MinimumFare = model.MinimumFare ?? 15m,
                         LastUpdated = DateTime.Now.ToEgyptTime(),
                     };
 
@@ -67,7 +74,8 @@ namespace Masafet_Elseka.Infrastructure.Services.PricingRoleService
                 }
                 var result = new Dictionary<string, decimal>
                 {
-                    { "PricePerKillo", pricingPerKillo.PricePerKm }
+                    { "PricePerKillo", pricingPerKillo.PricePerKm },
+                    { "MinimumFare", pricingPerKillo.MinimumFare }
                 };
                 return Response<Dictionary<string, decimal>>.Success(result, "تم استرجاع سعر الكيلو بنجاح", 200);
             }

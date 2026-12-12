@@ -28,6 +28,15 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverService
 {
     public class DriverService : IDriverService
     {
+        // A connected captain's cached status (incl. last GPS fix) lives this long. Store
+        // captain apps only push a position when the phone MOVES (3 m filter), so a parked,
+        // online captain can go many minutes without an update; with the cache's 5-min default
+        // he would lose his location and, with the dispatch radius enforced, stop getting
+        // offers. The entry is removed on disconnect (DriverHub.OnDisconnectedAsync), so a
+        // long TTL keeps stale-but-known positions, never ghost captains.
+        public static readonly TimeSpan DriverStatusTtl = TimeSpan.FromHours(6);
+        // Entries rebuilt from the DB (no live connection behind them) stay short-lived.
+        private static readonly TimeSpan DbFallbackStatusTtl = TimeSpan.FromMinutes(5);
         private readonly IUnitOfWork _unitOfWork;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ICacheService _cacheService;
@@ -249,7 +258,7 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverService
                         availableDrivers.AddRange(drivers.Data);
                         foreach (var driver in drivers.Data)
                         {
-                            await SetDriverStatusToCache(driver);
+                            await SetDriverStatusToCache(driver, DbFallbackStatusTtl);
                         }
                     }
                 }
@@ -378,7 +387,7 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverService
                 foreach (var d in drivers.Where(d => GenderHelper.Normalize(d.DriverGender) == null))
                 {
                     d.DriverGender = map.TryGetValue(d.DriverId, out var g) ? g : GenderHelper.Male;
-                    _cacheService.SetData($"DriverStatus_{d.DriverId}", d);
+                    _cacheService.SetData($"DriverStatus_{d.DriverId}", d, DriverStatusTtl);
                 }
             }
             return drivers.Where(d => GenderHelper.IsCompatible(clientGender, d.DriverGender)).ToList();
@@ -389,7 +398,7 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverService
             var existing = _cacheService.GetData<DriverStatusDTO>($"DriverStatus_{driverId}");
             if (existing == null) return;
             existing.DriverGender = gender;
-            _cacheService.SetData($"DriverStatus_{driverId}", existing);
+            _cacheService.SetData($"DriverStatus_{driverId}", existing, DriverStatusTtl);
         }
 
         public async Task<string> GetDriverGenderAsync(string driverId)
@@ -398,7 +407,21 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverService
             return GenderHelper.Normalize(g) ?? GenderHelper.Male;
         }
 
-        public async Task SetDriverStatusToCache(DriverStatusDTO status)
+        public DriverStatusDTO? GetCachedDriverStatus(string driverId)
+            => _cacheService.GetData<DriverStatusDTO>($"DriverStatus_{driverId}");
+
+        public void UpdateCachedLocation(string driverId, double latitude, double longitude)
+        {
+            var existing = _cacheService.GetData<DriverStatusDTO>($"DriverStatus_{driverId}");
+            if (existing == null) return;
+            existing.Latitude = latitude;
+            existing.Longitude = longitude;
+            _cacheService.SetData($"DriverStatus_{driverId}", existing, DriverStatusTtl);
+        }
+
+        public Task SetDriverStatusToCache(DriverStatusDTO status) => SetDriverStatusToCache(status, DriverStatusTtl);
+
+        private async Task SetDriverStatusToCache(DriverStatusDTO status, TimeSpan ttl)
         {
             var existingStatus = _cacheService.GetData<DriverStatusDTO>($"DriverStatus_{status.DriverId}");
             if (existingStatus != null)
@@ -412,7 +435,7 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverService
                 existingStatus.DriverGender = status.DriverGender ?? existingStatus.DriverGender;
                 status = existingStatus;
             }
-            _cacheService.SetData($"DriverStatus_{status.DriverId}", status);
+            _cacheService.SetData($"DriverStatus_{status.DriverId}", status, ttl);
             await _cacheService.SetKeyToList("DriversStatusKeys", $"DriverStatus_{status.DriverId}");
         }
 

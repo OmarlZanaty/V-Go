@@ -1010,6 +1010,9 @@ namespace Masafet_Elseka.Infrastructure.Migrations
                     b.Property<DateTime?>("LedgerStartAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal>("MinimumFare")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("PricePerKm")
                         .HasColumnType("decimal(18,2)");
 
@@ -1245,6 +1248,9 @@ namespace Masafet_Elseka.Infrastructure.Migrations
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("PendingSince")
+                        .HasColumnType("datetime2");
 
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(10,2)");

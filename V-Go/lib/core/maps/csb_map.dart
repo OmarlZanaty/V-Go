@@ -2,15 +2,14 @@
 //
 // The screens talk to `VgoMap` / `VgoMapController` plus the Google-shaped
 // overlay types re-exported below, so the rest of the app never imports the
-// map plugin directly and the engine can change in one file. The look comes
-// from the bundled light JSON style (assets/map/vgo-google-style.json).
+// map plugin directly and the engine can change in one file. Uses Google's
+// default map style.
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:google_maps_flutter/google_maps_flutter.dart'
     show CameraPosition, CameraTargetBounds, LatLng, LatLngBounds;
@@ -35,9 +34,6 @@ export 'package:google_maps_flutter/google_maps_flutter.dart'
         PatternItem,
         Polyline,
         PolylineId;
-
-/// Path of the bundled light Google map style.
-const String vgoMapStyleAsset = 'assets/map/vgo-google-style.json';
 
 class VgoMapController {
   VgoMapController._(this._gm, this._devicePixelRatio);
@@ -140,39 +136,16 @@ class VgoMap extends StatefulWidget {
 }
 
 class _VgoMapState extends State<VgoMap> {
-  // The style is read once per process; every map after the first builds
-  // synchronously. A failed read falls back to Google's default look.
-  static String? _style;
-  static bool _styleLoaded = false;
-  static Future<void>? _styleLoad;
-
   // Cached in build: the controller may outlive this State, and reading
   // `context` after unmount throws.
   double _dpr = 2;
 
   @override
-  void initState() {
-    super.initState();
-    if (!_styleLoaded) {
-      _styleLoad ??= rootBundle
-          .loadString(vgoMapStyleAsset)
-          .then<void>((s) => _style = s)
-          .catchError((Object e) {
-            debugPrint('vgo_map: style load failed: $e');
-          })
-          .whenComplete(() => _styleLoaded = true);
-      _styleLoad!.then((_) {
-        if (mounted) setState(() {});
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     _dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? _dpr;
-    if (!_styleLoaded) return const ColoredBox(color: Color(0xFFF5F6F7));
+    // Google's default style (all labels, POIs, neighborhoods), rendered
+    // immediately with no placeholder.
     return gm.GoogleMap(
-      style: _style,
       initialCameraPosition: widget.initialCameraPosition,
       cameraTargetBounds: widget.cameraTargetBounds,
       mapType: widget.mapType,

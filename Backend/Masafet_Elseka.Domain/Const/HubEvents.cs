@@ -25,6 +25,8 @@ namespace Masafet_Elseka.Domain.Const
         public const string ReceiveCurrentTrip = "ReceiveCurrentTrip";
         public const string ReceiveCurrentTripError = "ReceiveCurrentTripError";
         public const string TripCancelledForTripDriver = "TripCancelledForTripDriver";
+        // Rider-only: the assigned captain pulled out and the trip is searching again.
+        public const string DriverCancelledTrip = "DriverCancelledTrip";
         public const string TripTakenByAnotherDriver = "TripTakenByAnotherDriver";
         public const string TripPaymentUpdated = "TripPaymentUpdated";
         public const string TripPaymentRefused = "TripPaymentRefused";

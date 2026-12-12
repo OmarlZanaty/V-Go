@@ -10,6 +10,18 @@ using Microsoft.Extensions.Logging;
 
 namespace Masafet_Elseka.Infrastructure.Services.TripService
 {
+    public static class FareRules
+    {
+        /// <summary>Distance price rounded DOWN to 0.5 EGP, then raised to the minimum fare for any distance &gt; 0.</summary>
+        public static decimal ComputePrice(double distanceKm, decimal pricePerKm, decimal minimumFare)
+        {
+            var shownKm = Math.Round((decimal)distanceKm, 2, MidpointRounding.AwayFromZero);
+            var price = Math.Floor(shownKm * pricePerKm * 2m) / 2m;
+            if (distanceKm > 0 && minimumFare > 0 && price < minimumFare) price = minimumFare;
+            return price;
+        }
+    }
+
     public class FareService : IFareService
     {
         // Same public router the apps fall back to, so quotes match the drawn route.
@@ -32,16 +44,15 @@ namespace Masafet_Elseka.Infrastructure.Services.TripService
 
         public async Task<FareQuoteDTO?> QuoteAsync(double startLat, double startLng, double endLat, double endLng, CancellationToken ct = default)
         {
-            var pricePerKm = await _context.PricingRules.AsNoTracking()
-                .OrderBy(r => r.Id).Select(r => (decimal?)r.PricePerKm).FirstOrDefaultAsync(ct);
-            if (pricePerKm == null) return null;
+            var rule = await _context.PricingRules.AsNoTracking()
+                .OrderBy(r => r.Id).Select(r => new { r.PricePerKm, r.MinimumFare }).FirstOrDefaultAsync(ct);
+            if (rule == null) return null;
 
             var (distanceKm, source) = await GetDistanceKmAsync(startLat, startLng, endLat, endLng, ct);
             // Distance (2 decimals, as the apps show it) × price per km, ALWAYS rounded DOWN
             // to the nearest 0.5 EGP (owner rule 2026-11-23: never round up).
-            // No opening fee and no minimum fare.
-            var shownKm = Math.Round((decimal)distanceKm, 2, MidpointRounding.AwayFromZero);
-            var price = Math.Floor(shownKm * pricePerKm.Value * 2m) / 2m;
+            // No opening fee; a minimum fare (admin setting, default 15) applies to any trip.
+            var price = FareRules.ComputePrice(distanceKm, rule.PricePerKm, rule.MinimumFare);
             return new FareQuoteDTO { DistanceKm = Math.Round(distanceKm, 3), Price = price, RiderPrice = price, Source = source };
         }
 

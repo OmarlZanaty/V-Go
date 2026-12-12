@@ -40,6 +40,8 @@ extension RealTimeTripStateStatusExtension on RealTimeTripStatus {
       this == RealTimeTripStatus.tripEndedForDriverReceived;
   bool get isTripCanceledReceived =>
       this == RealTimeTripStatus.tripCanceledReceived;
+  bool get isDriverCancelledTripReceived =>
+      this == RealTimeTripStatus.driverCancelledTripReceived;
 
   bool get isNewRequestedTripsForDriver =>
       this == RealTimeTripStatus.newRequestedTripsForDriver;

@@ -249,12 +249,18 @@ namespace Masafet_Elseka.Infrastructure.Hubs
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
-            if (_driversIds.TryGetValue(Context.ConnectionId, out var driverId))
+            if (_driversIds.TryRemove(Context.ConnectionId, out var driverId))
             {
-                await _cacheService.RemoveDataAsync($"DriverStatus_{driverId}");
-                //await _driverService.UpdateAvailability(driverId, false);
-                await _cacheService.RemoveKeyFromList("DriversStatusKeys", $"DriverStatus_{driverId}");
-                _driversIds.Remove(Context.ConnectionId, out _);
+                // A reconnect opens the NEW connection (and pushes status) before the server
+                // notices the old one died. Only drop the cached status/location when this
+                // was the captain's last live connection, else he silently stops getting offers.
+                var stillConnected = _driversIds.Values.Any(id => id == driverId);
+                if (!stillConnected)
+                {
+                    await _cacheService.RemoveDataAsync($"DriverStatus_{driverId}");
+                    //await _driverService.UpdateAvailability(driverId, false);
+                    await _cacheService.RemoveKeyFromList("DriversStatusKeys", $"DriverStatus_{driverId}");
+                }
             }
 
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, "Admin");
@@ -271,6 +277,13 @@ namespace Masafet_Elseka.Infrastructure.Hubs
             if (!pendingTrips.Any())
                 return;
 
+            // Position: the one sent now, else the cached one. No position at all => no trips
+            // (never "everything", a captain far away must not see the whole city's trips).
+            var cached = _driverService.GetCachedDriverStatus(driverId);
+            var here = DispatchRadiusRule.Resolve(latitude, longitude, cached?.Latitude, cached?.Longitude);
+            if (here == null)
+                return;
+
             var radiusKm = await _dispatch.GetRadiusKmAsync();
             var driverG = GenderHelper.Normalize(driverGender) ?? GenderHelper.Male;
             foreach (var trip in pendingTrips)
@@ -278,17 +291,10 @@ namespace Masafet_Elseka.Infrastructure.Hubs
                 // Never cross genders: a captain only sees trips from riders of his own gender.
                 if (!GenderHelper.IsCompatible(trip.ClientGender, driverG))
                     continue;
-                if(latitude.HasValue && longitude.HasValue)
-                {
-                    // Proximity = distance from the driver to the trip's PICKUP point.
-                    // Previously this used trip.DistanceInKm (the trip's own length), which
-                    // wrongly hid every trip longer than the threshold from all drivers.
-                    var distance = GeoHelper.CalculateDistance(trip.StartLat, trip.StartLng, latitude.Value, longitude.Value);
-                    if (distance > radiusKm)
-                    {
-                        continue;
-                    }
-                }
+                // Proximity = distance from the driver to the trip's PICKUP point.
+                var distance = GeoHelper.CalculateDistance(trip.StartLat, trip.StartLng, here.Value.Lat, here.Value.Lng);
+                if (!DispatchRadiusRule.IsWithinOfferRadius(distance, radiusKm))
+                    continue;
                 var tripOffer = new TripOfferDTO
                 {
                     TripId = trip.Id,

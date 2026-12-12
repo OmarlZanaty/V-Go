@@ -172,6 +172,8 @@ class _ClientMapViewState extends State<ClientMapView> {
   final Completer<VgoMapController> completer = Completer();
   VgoMapController? controller;
   int status = 0;
+  // Set when the rider cancels himself, so the server's echo isn't toasted.
+  DateTime? _selfCancelAt;
   double rating = 0.0;
   // Payment method chosen on the confirm screen, before searching: 'Cash'/'Visa'.
   String _selectedPaymentMethod = 'Cash';
@@ -1014,6 +1016,10 @@ class _ClientMapViewState extends State<ClientMapView> {
 
   Positioned clientMapBottomSheet(MapState state, int status) {
     var captainUnassigned = false;
+    // Only react to the transition INTO these statuses: copyWith keeps
+    // `status`, so later unrelated emits would otherwise re-show the dialog.
+    var driverCancelledNow = false;
+    var tripCanceledNow = false;
     return Positioned(
       bottom: 0,
       right: 0,
@@ -1026,6 +1032,13 @@ class _ClientMapViewState extends State<ClientMapView> {
                 (previous.tripStatus == 'Accepted' ||
                     previous.tripStatus == 'Arrived') &&
                 current.tripStatus == 'Pending';
+            driverCancelledNow =
+                current.status.isDriverCancelledTripReceived &&
+                !previous.status.isDriverCancelledTripReceived;
+            tripCanceledNow =
+                current.status.isTripCanceledReceived &&
+                (!previous.status.isTripCanceledReceived ||
+                    previous.tripStatus != current.tripStatus);
             return previous.tripStatus != current.tripStatus ||
                 _buildAndLsitenWhen(current);
           },
@@ -1047,6 +1060,53 @@ class _ClientMapViewState extends State<ClientMapView> {
                 tripState.errorMessage,
               );
               if (Navigator.of(context).canPop()) context.pop();
+              return;
+            }
+
+            // The captain cancelled: the trip is back to searching. Clear the
+            // captain from the map and tell the rider, no restart needed.
+            if (tripState.status.isDriverCancelledTripReceived) {
+              if (!driverCancelledNow) return;
+              mapBloc.stopEtaTracking();
+              mapBloc.add(ClearDriverLocation());
+              _resetCaptainGlide();
+              if (this.status == 0 || this.status == 1) {
+                setState(() => this.status = -1);
+              }
+              showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('الكابتن ألغى الرحلة'),
+                  content: Text(tripState.errorMessage),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('حسنًا'),
+                    ),
+                  ],
+                ),
+              );
+              return;
+            }
+
+            // The server cancelled the trip (admin, or no captain for 10 min):
+            // leave the searching screen and show why.
+            if (tripState.status.isTripCanceledReceived &&
+                AppConstants.kRole != 'Driver') {
+              if (!tripCanceledNow) return;
+              mapBloc.stopEtaTracking();
+              mapBloc.add(ClearDriverLocation());
+              mapBloc.add(ClearFakeScooters());
+              _resetCaptainGlide();
+              final selfCancelled =
+                  _selfCancelAt != null &&
+                  DateTime.now().difference(_selfCancelAt!) <
+                      const Duration(seconds: 10);
+              if (!selfCancelled) {
+                warningToast(context, 'تم إلغاء الرحلة', tripState.errorMessage);
+              }
+              context.read<RealTimeTripCubit>().updateTripStatus('Pending');
+              setState(() => this.status = 0);
               return;
             }
 
@@ -2348,6 +2408,7 @@ class _ClientMapViewState extends State<ClientMapView> {
                   if (reason == null) return; // dismissed the sheet
                   if (!context.mounted) return;
                   context.read<MapBloc>().add(ClearFakeScooters());
+                  _selfCancelAt = DateTime.now();
                   await context.read<RealTimeTripCubit>().cancelTrip(
                     tripId: widget.currentTrip?.tripId,
                     reason: reason.isEmpty ? null : reason,
@@ -2376,6 +2437,8 @@ class _ClientMapViewState extends State<ClientMapView> {
 
   bool _buildAndLsitenWhen(RealTimeTripState state) {
     return state.tripStatus == 'Pending' ||
+        state.status.isDriverCancelledTripReceived ||
+        state.status.isTripCanceledReceived ||
         state.status.isTripStartedForClientReceived ||
         state.status.isTripApprovedForClientReceived ||
         state.status.isTripEndedForClientReceived ||

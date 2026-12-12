@@ -16,6 +16,7 @@ using Masafet_Elseka.Domain.Entities;
 using Masafet_Elseka.Domain.Enums;
 using Masafet_Elseka.Domain.Const;
 using Masafet_Elseka.Infrastructure.Data;
+using Masafet_Elseka.Infrastructure.Services.DispatchSettings;
 using Masafet_Elseka.Infrastructure.ExtensionMethods;
 using Masafet_Elseka.Infrastructure.Hubs;
 using Masafet_Elseka.Infrastructure.UOW;
@@ -34,8 +35,9 @@ namespace Masafet_Elseka.Infrastructure.Services.TripService
         private readonly IHubContext<TripHub> _tripHubContext;
         private readonly IFareService _fareService;
         private readonly IPromotionService _promotionService;
+        private readonly IDispatchSettingsService _dispatch;
 
-        public TripService(IUnitOfWork unitOfWork, Context context, ICacheService cacheService, IRatingService ratingService, IDriverService driverService, IHubContext<TripHub> tripHubContext, IFareService fareService, IPromotionService promotionService)
+        public TripService(IUnitOfWork unitOfWork, Context context, ICacheService cacheService, IRatingService ratingService, IDriverService driverService, IHubContext<TripHub> tripHubContext, IFareService fareService, IPromotionService promotionService, IDispatchSettingsService dispatch)
         {
             _unitOfWork = unitOfWork;
             _context = context;
@@ -45,6 +47,7 @@ namespace Masafet_Elseka.Infrastructure.Services.TripService
             _tripHubContext = tripHubContext;
             _fareService = fareService;
             _promotionService = promotionService;
+            _dispatch = dispatch;
         }
 
         public async Task<Response<TripResponseDTO>> AddTrip(TripRequest request)
@@ -80,6 +83,7 @@ namespace Masafet_Elseka.Infrastructure.Services.TripService
                     StartAddress = request.StartAddress,
                     EndAddress= request.EndAddress,
                     CreatedAt = DateTime.Now.ToEgyptTime(),
+                    PendingSince = DateTime.Now.ToEgyptTime(),
                     Status = TripStatus.Pending,
                     IsFreeRide = isFreeRide,
                     PromotionId = offer?.PromotionId,
@@ -214,6 +218,10 @@ namespace Masafet_Elseka.Infrastructure.Services.TripService
                             .SendAsync(HubEvents.TripCancelledForTripDriver, payload);
                     await _tripHubContext.Clients.Group(HubGroups.Admin)
                         .SendAsync(HubEvents.TripCancelledForAdmin, payload);
+                    // A still-pending trip was offered to captains: drop it from their screens.
+                    if (string.IsNullOrEmpty(driverId))
+                        await _tripHubContext.Clients.Group(HubGroups.Drivers)
+                            .SendAsync(HubEvents.TripCancelledByClient, payload);
                     await UpdateTripStateInCache(tripId, TripStatus.Canceled);
                 }
                 catch { /* DB cancel already committed; notification best-effort */ }
@@ -607,7 +615,7 @@ namespace Masafet_Elseka.Infrastructure.Services.TripService
                 return Response<TripProgressDTO>.Failure( $"حدث خطأ أثناء إنهاء هذه الرحلة", 500);
             }
         }
-        public async Task<Response<List<TripDetailsDTO>>> GetPendingTrips(string? forDriverId = null)
+        public async Task<Response<List<TripDetailsDTO>>> GetPendingTrips(string? forDriverId = null, double? lat = null, double? lng = null)
         {
             try
             {
@@ -625,6 +633,23 @@ namespace Masafet_Elseka.Infrastructure.Services.TripService
                     trips = trips.Where(t => GenderHelper.IsCompatible(
                         t.UserTrips.FirstOrDefault(ut => ut.Role == UserTripRole.Client)?.User?.Gender,
                         driverGender)).ToList();
+
+                    // Radius: only trips whose pickup is near the captain. A real position sent
+                    // by the app wins (and refreshes the cache); else the cached GPS; none => empty.
+                    var cached = _driverService.GetCachedDriverStatus(forDriverId);
+                    var here = DispatchRadiusRule.Resolve(lat, lng, cached?.Latitude, cached?.Longitude);
+                    if (here == null)
+                    {
+                        trips = new List<Trip>();
+                    }
+                    else
+                    {
+                        if (DispatchRadiusRule.IsRealLocation(lat, lng))
+                            _driverService.UpdateCachedLocation(forDriverId, lat!.Value, lng!.Value);
+                        var radiusKm = await _dispatch.GetRadiusKmAsync();
+                        trips = trips.Where(t => DispatchRadiusRule.IsWithinOfferRadius(
+                            DispatchRadiusRule.DistanceKm(t.StartLat, t.StartLng, here.Value.Lat, here.Value.Lng), radiusKm)).ToList();
+                    }
                 }
 
                 var rates = await _ratingService.GetAverageRatesFor(

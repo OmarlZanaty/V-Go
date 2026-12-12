@@ -88,6 +88,9 @@ dependencies:
   sign_in_with_apple: ^7.0.1
   firebase_crashlytics: ^5.0.0
 
+  # In-app trip offer ring
+  audioplayers: ^6.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

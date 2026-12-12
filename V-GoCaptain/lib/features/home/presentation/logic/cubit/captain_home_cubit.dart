@@ -11,8 +11,10 @@ import '../../../../../core/api/api_envelope.dart';
 import '../../../../../core/api/api_service.dart';
 import '../../../../../core/api/end_points.dart';
 import '../../../../../core/di/di.dart';
+import '../../../../../core/services/firebase_notification_service.dart';
 import '../../../../../core/services/location_service.dart';
 import '../../../../../core/services/realtime_service.dart';
+import '../../../../../core/services/trip_ring_service.dart';
 import '../../../../../core/utils/app_constants.dart';
 import '../../../../finance/data/repo/finance_repo.dart';
 import '../../../../trips/data/models/trip_model.dart';
@@ -31,6 +33,12 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
   StreamSubscription<Position>? _positionSub;
   StreamSubscription<DriverOnlineBlock>? _onlineBlockedSub;
   Timer? _syncTimer;
+  Timer? _locationTimer;
+  final Set<String> _ringedOfferIds = {};
+  // Offers the captain rejected: a later pending-trips refresh must not bring
+  // them back (and ring again).
+  final Set<String> _rejectedOfferIds = {};
+  StreamSubscription<String>? _offerPushSub;
   bool _syncInFlight = false;
   bool _closing = false;
   Position? _lastPosition;
@@ -55,7 +63,23 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
     _onlineBlockedSub = _realtime.onlineBlockedStream.listen(
       (block) => unawaited(_handleOnlineBlocked(block)),
     );
+    // A foreground "trip_offer" push: if the socket missed that offer, fetch
+    // it so the card shows and the in-app ring (the only ring source in the
+    // foreground) starts.
+    _offerPushSub = FirebaseNotificationService.tripOfferPushes.listen(
+      _handleOfferPush,
+    );
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _handleOfferPush(String tripId) {
+    if (isClosed || _closing || !state.isOnline || state.hasActiveTrip) return;
+    if (tripId.isNotEmpty &&
+        (state.offers.any((o) => o.tripId == tripId) ||
+            _rejectedOfferIds.contains(tripId))) {
+      return;
+    }
+    unawaited(_loadPendingOffer());
   }
 
   /// Rider's live GPS — only useful until pickup; ignored once the ride starts.
@@ -73,12 +97,24 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
     // — re-check payment in case we missed the live event while backgrounded.
     if (lifecycle == AppLifecycleState.resumed) {
       unawaited(_resyncActiveTrip());
+    } else if (lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.hidden ||
+        lifecycle == AppLifecycleState.detached) {
+      // In the background the FCM notification (trip_offers_v2 channel) is
+      // the ring; the in-app loop would ring on top of it.
+      unawaited(TripRingService.instance.stop());
     }
+  }
+
+  static bool get _appInForeground {
+    final s = WidgetsBinding.instance.lifecycleState;
+    return s == null || s == AppLifecycleState.resumed;
   }
 
   @override
   void emit(CaptainHomeState nextState) {
     super.emit(nextState);
+    _syncRing(nextState);
     if (!_closing && nextState.hasActiveTrip) {
       _syncTimer ??= Timer.periodic(
         const Duration(seconds: 15),
@@ -87,6 +123,29 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
     } else {
       _syncTimer?.cancel();
       _syncTimer = null;
+    }
+  }
+
+  /// Ring (sound + vibration) while at least one new offer is waiting; stop as
+  /// soon as the list is empty (accepted / rejected / taken / cancelled / expired).
+  void _syncRing(CaptainHomeState next) {
+    if (next.offers.isEmpty ||
+        next.hasActiveTrip ||
+        next.connection == CaptainConnection.offline) {
+      // Cheap: stop() is a no-op when not ringing (this runs on every emit).
+      _ringedOfferIds.clear();
+      unawaited(TripRingService.instance.stop());
+      return;
+    }
+    var hasNew = false;
+    for (final o in next.offers) {
+      if (_ringedOfferIds.add(o.tripId)) hasNew = true;
+    }
+    _ringedOfferIds.removeWhere((id) => !next.offers.any((o) => o.tripId == id));
+    // Foreground only: in the background (the location foreground service
+    // keeps the socket alive) the system notification already rings.
+    if (hasNew && _appInForeground) {
+      unawaited(TripRingService.instance.start());
     }
   }
 
@@ -244,7 +303,8 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
       emit(
         state.copyWith(
           connection: CaptainConnection.offline,
-          error: 'يجب تفعيل إذن الموقع لاستقبال الرحلات',
+          error:
+              'لازم تفعّل خدمة الموقع (GPS) وإذن الموقع للتطبيق عشان تستقبل رحلات',
         ),
       );
       return;
@@ -259,12 +319,24 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
       );
       await _realtime.connect();
       _lastPosition = await positionFuture;
+      if (_lastPosition == null) {
+        await _realtime.disconnect();
+        emit(
+          state.copyWith(
+            connection: CaptainConnection.offline,
+            error:
+                'مش قادرين نحدد موقعك. اتأكد إن الـ GPS شغال وحاول تاني في مكان مفتوح',
+          ),
+        );
+        return;
+      }
       await _realtime.updateDriverStatus(
         isAvailable: true,
         lat: _lastPosition?.latitude,
         lng: _lastPosition?.longitude,
       );
       _startLocationStream();
+      _startLocationHeartbeat();
       emit(
         state.copyWith(
           connection: CaptainConnection.online,
@@ -277,6 +349,10 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
       unawaited(_loadPendingOffer());
     } catch (e) {
       log('goOnline failed: $e', name: 'CaptainHomeCubit');
+      _locationTimer?.cancel();
+      _locationTimer = null;
+      await _positionSub?.cancel();
+      _positionSub = null;
       await _realtime.disconnect();
       emit(
         state.copyWith(
@@ -317,11 +393,18 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
   Future<void> _loadPendingOffer() async {
     if (state.hasActiveTrip) return;
     try {
-      final pending = await _tripRepo.getPendingTrips();
+      // The server only returns trips inside the dispatch radius of lat/lng.
+      final pending = await _tripRepo.getPendingTrips(
+        lat: _lastPosition?.latitude,
+        lng: _lastPosition?.longitude,
+      );
       if (isClosed || !state.isOnline) return;
       if (state.hasActiveTrip || pending.isEmpty) return;
       final offers = [...state.offers];
-      final tripIds = offers.map((offer) => offer.tripId).toSet();
+      final tripIds = {
+        ...offers.map((offer) => offer.tripId),
+        ..._rejectedOfferIds,
+      };
       for (final offer in pending.map(_toOffer)) {
         if (offer.tripId.isNotEmpty && tripIds.add(offer.tripId)) {
           offers.add(offer);
@@ -357,6 +440,8 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
   Future<void> goOffline() async {
     await _positionSub?.cancel();
     _positionSub = null;
+    _locationTimer?.cancel();
+    _locationTimer = null;
     try {
       await _realtime.updateDriverStatus(isAvailable: false);
       await _realtime.disconnect();
@@ -385,6 +470,8 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
   Future<void> _goOfflineBecauseBlocked(DriverOnlineBlock block) async {
     await _positionSub?.cancel();
     _positionSub = null;
+    _locationTimer?.cancel();
+    _locationTimer = null;
     try {
       await _realtime.updateDriverStatus(isAvailable: false);
       await _realtime.disconnect();
@@ -401,6 +488,41 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
   }
 
   DateTime? _lastPushAt;
+
+  /// Re-sends the last known location every 20 s while online so a parked
+  /// captain still has a fresh location on the server (dispatch radius check).
+  void _startLocationHeartbeat() {
+    _locationTimer?.cancel();
+    _locationTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
+      if (isClosed || !state.isOnline) return;
+      var pos = _lastPosition;
+      if (pos == null) {
+        try {
+          pos = await _location.currentPosition(
+            timeLimit: const Duration(seconds: 5),
+          );
+          _lastPosition = pos;
+        } catch (_) {
+          return;
+        }
+      }
+      final last = _lastPushAt;
+      if (last != null &&
+          DateTime.now().difference(last) < const Duration(seconds: 15)) {
+        return;
+      }
+      _lastPushAt = DateTime.now();
+      unawaited(
+        _realtime
+            .updateDriverStatus(
+              isAvailable: !state.hasActiveTrip,
+              lat: pos.latitude,
+              lng: pos.longitude,
+            )
+            .catchError((_) {}),
+      );
+    });
+  }
 
   void _startLocationStream() {
     _positionSub?.cancel();
@@ -523,7 +645,31 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
     final offer = matches.first;
     emit(state.copyWith(isBusy: true, clearError: true));
     try {
-      final pos = _lastPosition ?? await _location.currentPosition();
+      // Fresh fix for the dispatch-radius check. The online stream normally
+      // has one from the last few seconds: use it so Accept isn't delayed.
+      Position pos;
+      final recent = _lastPosition;
+      try {
+        if (recent != null &&
+            DateTime.now().difference(recent.timestamp).abs() <
+                const Duration(seconds: 20)) {
+          pos = recent;
+        } else {
+          pos = await _location.currentPosition(
+            timeLimit: const Duration(seconds: 4),
+          );
+        }
+      } catch (_) {
+        final last = _lastPosition;
+        if (last == null) {
+          emit(state.copyWith(
+            isBusy: false,
+            error: 'مش قادرين نحدد موقعك. اتأكد إن الـ GPS شغال وحاول تاني',
+          ));
+          return;
+        }
+        pos = last;
+      }
       _lastPosition = pos;
       await _realtime.acceptTrip(
         tripId: offer.tripId,
@@ -549,7 +695,9 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
         state.copyWith(
           isBusy: false,
           offers: state.offers.where((offer) => offer.tripId != tripId).toList(),
-          error: 'الرحلة لم تعد متاحة — ${e.message ?? 'تم إلغاؤها'}',
+          error: (e.message != null && e.message!.trim().isNotEmpty)
+              ? e.message
+              : 'الرحلة لم تعد متاحة',
         ),
       );
     } catch (_) {
@@ -559,6 +707,7 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
 
   Future<void> rejectOffer(String tripId) async {
     if (state.isBusy) return;
+    _rejectedOfferIds.add(tripId);
     emit(state.copyWith(
       offers: state.offers.where((offer) => offer.tripId != tripId).toList(),
     ));
@@ -709,7 +858,11 @@ class CaptainHomeCubit extends Cubit<CaptainHomeState>
     _closing = true;
     _syncTimer?.cancel();
     _syncTimer = null;
+    _locationTimer?.cancel();
+    _locationTimer = null;
+    unawaited(TripRingService.instance.stop());
     WidgetsBinding.instance.removeObserver(this);
+    await _offerPushSub?.cancel();
     await _positionSub?.cancel();
     await _onlineBlockedSub?.cancel();
     await _realtime.disconnect();

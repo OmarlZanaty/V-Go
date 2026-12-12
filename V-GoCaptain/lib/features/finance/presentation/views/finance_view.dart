@@ -1,4 +1,9 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
@@ -511,10 +516,25 @@ class _PayoutSheetState extends State<_PayoutSheet> {
   late final TextEditingController _account;
   late final TextEditingController _name;
   final _password = TextEditingController();
+  // Google/Apple-only accounts confirm the change with a fresh sign-in.
+  late String _verifyWith;
+  bool _verifying = false;
+
+  static bool get _isIOS => !kIsWeb && Platform.isIOS;
+
+  /// Sign-in choices for an account without a password. The server often
+  /// doesn't know the provider (null): offer Google, plus Apple on iOS.
+  List<String> get _verifyOptions {
+    final provider = widget.summary.loginProvider;
+    if (provider == 'google') return const ['google'];
+    if (provider == 'apple' && _isIOS) return const ['apple'];
+    return _isIOS ? const ['google', 'apple'] : const ['google'];
+  }
 
   @override
   void initState() {
     super.initState();
+    _verifyWith = _verifyOptions.first;
     _method = widget.summary.payoutMethod == 'MobileWallet'
         ? 'MobileWallet'
         : 'InstaPay';
@@ -533,7 +553,7 @@ class _PayoutSheetState extends State<_PayoutSheet> {
   Future<void> _save() async {
     if (_account.text.trim().isEmpty ||
         _name.text.trim().isEmpty ||
-        _password.text.isEmpty) {
+        (widget.summary.hasPassword && _password.text.isEmpty)) {
       errorToast(context, 'راجع البيانات', 'كل البيانات مطلوبة');
       return;
     }
@@ -542,12 +562,52 @@ class _PayoutSheetState extends State<_PayoutSheet> {
       errorToast(context, 'راجع الرقم', 'المحفظة لازم تكون رقم موبايل 11 رقم');
       return;
     }
+    if (_verifying) return;
     final cubit = context.read<FinanceCubit>();
+    String? googleToken;
+    String? appleToken;
+    if (!widget.summary.hasPassword) {
+      setState(() => _verifying = true);
+      try {
+        if (_verifyWith == 'apple' && _isIOS) {
+          final cred = await SignInWithApple.getAppleIDCredential(
+            scopes: [AppleIDAuthorizationScopes.email],
+          );
+          appleToken = cred.identityToken;
+        } else {
+          const webClientId =
+              '792221536894-jqrpntom44mkat6kfn1lj916g5lp79a0.apps.googleusercontent.com';
+          final gs = GoogleSignIn(serverClientId: webClientId);
+          await gs.signOut();
+          final account = await gs.signIn();
+          if (account == null) return;
+          googleToken = (await account.authentication).idToken;
+        }
+      } catch (e) {
+        if (e is SignInWithAppleAuthorizationException &&
+            e.code == AuthorizationErrorCode.canceled) {
+          return;
+        }
+        if (mounted) {
+          errorToast(context, 'تعذر تأكيد الهوية', 'حاول تاني');
+        }
+        return;
+      } finally {
+        if (mounted) setState(() => _verifying = false);
+      }
+      if (!mounted) return;
+      if ((googleToken ?? appleToken) == null) {
+        if (mounted) errorToast(context, 'تعذر تأكيد الهوية', 'حاول تاني');
+        return;
+      }
+    }
     await cubit.updatePayoutAccount(
       method: _method,
       account: _account.text.trim(),
       accountName: _name.text.trim(),
-      password: _password.text,
+      password: widget.summary.hasPassword ? _password.text : null,
+      googleIdToken: googleToken,
+      appleIdentityToken: appleToken,
     );
     if (mounted && cubit.state.error == null) {
       Navigator.of(context).pop();
@@ -596,24 +656,56 @@ class _PayoutSheetState extends State<_PayoutSheet> {
                 SizedBox(height: 10.h),
                 _field(_name, 'اسم صاحب الحساب', Icons.person_outline),
                 SizedBox(height: 10.h),
-                _field(
-                  _password,
-                  'كلمة المرور الحالية',
-                  Icons.lock_outline,
-                  obscure: true,
-                ),
+                if (widget.summary.hasPassword)
+                  _field(
+                    _password,
+                    'كلمة المرور الحالية',
+                    Icons.lock_outline,
+                    obscure: true,
+                  )
+                else ...[
+                  Text(
+                    'أكّد هويتك بنفس الحساب اللي بتسجل دخول بيه',
+                    style: AppStyle.title.copyWith(fontSize: 13.sp),
+                  ),
+                  SizedBox(height: 8.h),
+                  if (_verifyOptions.length > 1)
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(
+                          value: 'google',
+                          label: Text('تأكيد بحساب Google'),
+                        ),
+                        ButtonSegment(
+                          value: 'apple',
+                          label: Text('تأكيد بحساب Apple'),
+                        ),
+                      ],
+                      selected: {_verifyWith},
+                      onSelectionChanged: (value) =>
+                          setState(() => _verifyWith = value.first),
+                    )
+                  else
+                    Text(
+                      _verifyWith == 'apple'
+                          ? 'تأكيد بحساب Apple'
+                          : 'تأكيد بحساب Google',
+                      style: AppStyle.body,
+                    ),
+                ],
                 SizedBox(height: 16.h),
                 SizedBox(
                   height: 50.h,
                   child: ElevatedButton(
-                    onPressed: state.isSavingPayout ? null : _save,
+                    onPressed:
+                        state.isSavingPayout || _verifying ? null : _save,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12.r),
                       ),
                     ),
-                    child: state.isSavingPayout
+                    child: state.isSavingPayout || _verifying
                         ? const SpinKitThreeBounce(
                             color: AppColors.black,
                             size: 20,

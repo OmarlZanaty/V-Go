@@ -1,3 +1,4 @@
+import '../../../../../core/utils/crash_user.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -156,6 +157,7 @@ class AuthCubit extends Cubit<AuthState> {
         key: AppConstants.profileImage, value: result.profilePicture);
     AppConstants.kToken = result.token;
     AppConstants.kUserId = result.userId;
+    setCrashlyticsUser(result.userId);
     AppConstants.kRole = result.role;
     AppConstants.kUserName = result.name;
     AppConstants.kProfileImage = result.profilePicture;

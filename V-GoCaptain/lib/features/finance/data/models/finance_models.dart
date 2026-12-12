@@ -94,6 +94,8 @@ class FinanceSummary extends Equatable {
     this.payoutUpdatedAt,
     this.verificationStatus,
     this.eligibility,
+    this.hasPassword = true,
+    this.loginProvider,
   });
 
   final double balance;
@@ -119,6 +121,10 @@ class FinanceSummary extends Equatable {
   final DateTime? payoutUpdatedAt;
   final String? verificationStatus;
   final FinanceEligibility? eligibility;
+  /// false for Google/Apple-only accounts (no password to confirm with).
+  final bool hasPassword;
+  /// "google" | "apple" | null.
+  final String? loginProvider;
 
   factory FinanceSummary.fromJson(Map<String, dynamic> json) {
     return FinanceSummary(
@@ -145,6 +151,10 @@ class FinanceSummary extends Equatable {
         json['payoutUpdatedAt']?.toString() ?? '',
       ),
       verificationStatus: json['verificationStatus']?.toString(),
+      hasPassword: (json['hasPassword'] ?? json['HasPassword']) != false,
+      loginProvider: (json['loginProvider'] ?? json['LoginProvider'])
+          ?.toString()
+          .toLowerCase(),
       eligibility: json['eligibility'] is Map
           ? FinanceEligibility.fromJson(
               Map<String, dynamic>.from(json['eligibility'] as Map),
@@ -193,6 +203,8 @@ class FinanceSummary extends Equatable {
     payoutUpdatedAt,
     verificationStatus,
     eligibility,
+    hasPassword,
+    loginProvider,
   ];
 }
 

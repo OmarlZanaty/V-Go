@@ -24,6 +24,10 @@ namespace Masafet_Elseka.Application.Interfaces.IDriverService
         public Task<Response<bool>> UpdateAvailability(string driverId, bool isAvailable);
         public Task<Response<bool>> UpdateLocation(string driverId, double latitude, double longitude);
         public Task SetDriverStatusToCache(DriverStatusDTO status);
+        /// <summary>The captain's cached status (last known GPS), or null when none.</summary>
+        public DriverStatusDTO? GetCachedDriverStatus(string driverId);
+        /// <summary>Refresh the cached GPS of a captain that already has a cached status; no-op otherwise.</summary>
+        public void UpdateCachedLocation(string driverId, double latitude, double longitude);
         public Task<bool> CheckScooterData(ApplicationUser driver, DriverUpdateDTO model);
         public Task<Response<PaginationPagedResponse<DriverDTO>>> GetAll(PaginationRequest pagination, string? search, string? gender, ScooterType? scooterType=null, string? profitMethod=null);
     }

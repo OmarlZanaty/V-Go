@@ -21,6 +21,9 @@ namespace Masafet_Elseka.Domain.Entities
         public string? StartAddress { get; set;}
         public string? EndAddress { get; set; }
         public DateTime CreatedAt { get; set; }
+        // When the trip (re-)entered Pending (created, or put back after a captain cancelled).
+        // The pending-timeout sweep measures from here; falls back to CreatedAt when null.
+        public DateTime? PendingSince { get; set; }
         public DateTime? StartTime { get; set; }
         public DateTime? EndTime { get; set; }
         public TripStatus Status { get; set; }

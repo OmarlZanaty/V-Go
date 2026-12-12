@@ -183,6 +183,7 @@ namespace Masafet_Elseka.Infrastructure.Services.StatisticsService
                 if (pricingRule != null)
                 {
                     statistics.Add("kilometerPrice", pricingRule.PricePerKm);
+                    statistics.Add("minimumFare", pricingRule.MinimumFare);
                     statistics.Add("driverCommission", pricingRule.DriverCommissionPercentage);
                 }
 

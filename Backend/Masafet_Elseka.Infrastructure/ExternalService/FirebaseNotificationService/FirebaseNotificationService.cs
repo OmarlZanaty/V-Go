@@ -22,6 +22,25 @@ namespace Masafet_Elseka.Infrastructure.ExternalService.FirebaseNotificationServ
             _logger = logger;
         }
 
+        /// <summary>Data["type"] value that marks a new-trip offer push (rings with the trip sound).</summary>
+        public const string TripOfferType = "trip_offer";
+        public const string TripOfferChannelId = "trip_offers_v2";
+        public const string TripOfferAndroidSound = "trip_ring";
+        public const string TripOfferIosSound = "trip_ring.wav";
+
+        public static bool IsTripOffer(Dictionary<string, string>? data) =>
+            data != null && data.TryGetValue("type", out var t) && t == TripOfferType;
+
+        public static AndroidConfig? BuildAndroidConfig(Dictionary<string, string>? data) =>
+            !IsTripOffer(data) ? null : new AndroidConfig
+            {
+                Priority = Priority.High,
+                Notification = new AndroidNotification { ChannelId = TripOfferChannelId, Sound = TripOfferAndroidSound }
+            };
+
+        public static ApnsConfig? BuildApnsConfig(Dictionary<string, string>? data) =>
+            !IsTripOffer(data) ? null : new ApnsConfig { Aps = new Aps { Sound = TripOfferIosSound } };
+
         /// <summary>
         /// A token FCM will never deliver to again: the app was uninstalled or its
         /// registration expired (Unregistered), or the token belongs to a different
@@ -45,7 +64,9 @@ namespace Masafet_Elseka.Infrastructure.ExternalService.FirebaseNotificationServ
                         Title = message.Title,
                         Body = message.Body
                     },
-                    Data = message.Data ?? new Dictionary<string, string>()
+                    Data = message.Data ?? new Dictionary<string, string>(),
+                    Android = BuildAndroidConfig(message.Data),
+                    Apns = BuildApnsConfig(message.Data)
                 };
 
                 string response = await _firebaseMessaging.SendAsync(fbMessage, ct);
@@ -73,7 +94,9 @@ namespace Masafet_Elseka.Infrastructure.ExternalService.FirebaseNotificationServ
                     Title = message.Title,
                     Body = message.Body
                 },
-                Data = message.Data ?? new Dictionary<string, string>()
+                Data = message.Data ?? new Dictionary<string, string>(),
+                Android = BuildAndroidConfig(message.Data),
+                Apns = BuildApnsConfig(message.Data)
             };
 
             var response = await _firebaseMessaging.SendEachForMulticastAsync(multicastMessage, ct);

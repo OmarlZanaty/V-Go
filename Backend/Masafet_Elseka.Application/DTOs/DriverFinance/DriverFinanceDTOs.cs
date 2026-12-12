@@ -1,4 +1,4 @@
-namespace Masafet_Elseka.Application.DTOs.DriverFinance
+﻿namespace Masafet_Elseka.Application.DTOs.DriverFinance
 {
     public class DriverFinanceSettingsDTO
     {
@@ -70,6 +70,10 @@ namespace Masafet_Elseka.Application.DTOs.DriverFinance
         public string? PayoutAccount { get; set; }
         public string? PayoutAccountName { get; set; }
         public DateTime? PayoutUpdatedAt { get; set; }
+        // Tells the app how to re-authenticate before changing the payout account.
+        public bool HasPassword { get; set; }
+        // "google" | "apple" | null (unknown: the server does not record the sign-in provider).
+        public string? LoginProvider { get; set; }
 
         public string VerificationStatus { get; set; } = string.Empty;
         public OnlineEligibilityDTO Eligibility { get; set; } = new();
@@ -122,6 +126,10 @@ namespace Masafet_Elseka.Application.DTOs.DriverFinance
         public string AccountName { get; set; } = string.Empty;
         // Current account password, so a stolen session can't redirect payouts.
         public string Password { get; set; } = string.Empty;
+        // Accounts created with Google / Apple have no password: they re-authenticate with a
+        // fresh ID token of the same provider instead (the account email must match).
+        public string? GoogleIdToken { get; set; }
+        public string? AppleIdentityToken { get; set; }
     }
 
     public class AdjustmentRequestDTO

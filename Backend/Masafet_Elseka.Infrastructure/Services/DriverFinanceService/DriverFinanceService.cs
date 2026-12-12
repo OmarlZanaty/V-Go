@@ -25,6 +25,7 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverFinanceService
     {
         private readonly Context _context;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly Microsoft.Extensions.Configuration.IConfiguration? _config;
         private readonly IHubContext<TripHub> _tripHub;
         private readonly INotificationService _notificationService;
 
@@ -55,8 +56,10 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverFinanceService
             status == DriverVerificationStatus.Approved ? LegacyRequiredDocuments : RequiredDocuments;
 
         public DriverFinanceService(Context context, UserManager<ApplicationUser> userManager,
-            IHubContext<TripHub> tripHub, INotificationService notificationService)
+            IHubContext<TripHub> tripHub, INotificationService notificationService,
+            Microsoft.Extensions.Configuration.IConfiguration? config = null)
         {
+            _config = config;
             _context = context;
             _userManager = userManager;
             _tripHub = tripHub;
@@ -623,6 +626,13 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverFinanceService
             var limitUsed = rule.CashLimit > 0 ? Math.Min(100, Money(debt / rule.CashLimit * 100)) : 0;
             var eligibility = await CheckOnlineEligibilityAsync(driverId);
 
+            var hasPassword = await _userManager.HasPasswordAsync(user);
+            string? loginProvider = null;
+            if (!hasPassword)
+            {
+                var logins = await _userManager.GetLoginsAsync(user);
+                loginProvider = PayoutAuthRule.InferProvider(logins.Select(l => l.LoginProvider), user.Email);
+            }
             return Response<DriverFinanceSummaryDTO>.Success(new DriverFinanceSummaryDTO
             {
                 DriverId = driverId,
@@ -647,6 +657,8 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverFinanceService
                 PayoutAccount = user.PayoutAccount,
                 PayoutAccountName = user.PayoutAccountName,
                 PayoutUpdatedAt = user.PayoutUpdatedAt,
+                HasPassword = hasPassword,
+                LoginProvider = loginProvider,
                 VerificationStatus = user.VerificationStatus.ToString(),
                 Eligibility = eligibility,
             }, "", 200);
@@ -714,8 +726,55 @@ namespace Masafet_Elseka.Infrastructure.Services.DriverFinanceService
 
             var user = await _userManager.FindByIdAsync(driverId);
             if (user == null) return Response<string>.Failure("الكابتن غير موجود", 404);
-            if (string.IsNullOrEmpty(dto.Password) || !await _userManager.CheckPasswordAsync(user, dto.Password))
-                return Response<string>.Failure("كلمة المرور غير صحيحة", 400);
+            var hasPassword = await _userManager.HasPasswordAsync(user);
+            switch (PayoutAuthRule.Decide(hasPassword, dto.Password, dto.GoogleIdToken, dto.AppleIdentityToken))
+            {
+                case PayoutAuthMode.Password:
+                    if (!await _userManager.CheckPasswordAsync(user, dto.Password))
+                        return Response<string>.Failure("كلمة المرور غير صحيحة", 400);
+                    break;
+                case PayoutAuthMode.Google:
+                {
+                    string? tokenEmail = null;
+                    try
+                    {
+                        var payload = await Google.Apis.Auth.GoogleJsonWebSignature.ValidateAsync(dto.GoogleIdToken!,
+                            new Google.Apis.Auth.GoogleJsonWebSignature.ValidationSettings
+                            {
+                                Audience = AuthService.AuthService.ResolveGoogleAudiences(_config?["Google:WebClientId"])
+                            });
+                        if (payload.EmailVerified) tokenEmail = payload.Email;
+                    }
+                    catch (Exception ex) // InvalidJwtException, or the certs fetch failing: fail closed
+                    {
+                        Log.Warning(ex, "Invalid Google ID token for payout change");
+                        return Response<string>.Failure("رمز Google غير صالح أو منتهي الصلاحية، سجّل الدخول بجوجل مرة أخرى", 401);
+                    }
+                    if (!PayoutAuthRule.EmailMatches(user.Email, tokenEmail))
+                        return Response<string>.Failure("حساب Google لا يطابق حسابك", 403);
+                    break;
+                }
+                case PayoutAuthMode.Apple:
+                {
+                    string tokenEmail;
+                    try
+                    {
+                        tokenEmail = await AuthService.AppleTokenValidator.Shared.ValidateAsync(dto.AppleIdentityToken!, _config?["Apple:Audiences"]);
+                    }
+                    catch (Exception ex) // SecurityToken*, malformed (ArgumentException), keys fetch: fail closed
+                    {
+                        Log.Warning(ex, "Invalid Apple ID token for payout change");
+                        return Response<string>.Failure("رمز Apple غير صالح أو منتهي الصلاحية، سجّل الدخول بأبل مرة أخرى", 401);
+                    }
+                    if (!PayoutAuthRule.EmailMatches(user.Email, tokenEmail))
+                        return Response<string>.Failure("حساب Apple لا يطابق حسابك", 403);
+                    break;
+                }
+                default:
+                    return Response<string>.Failure(hasPassword
+                        ? "كلمة المرور غير صحيحة"
+                        : "أكّد هويتك بتسجيل الدخول بجوجل أو أبل لتغيير حساب الاستلام", 400);
+            }
 
             var previous = user.PayoutAccount == null ? "لا يوجد" : $"{user.PayoutMethod} {user.PayoutAccount}";
             user.PayoutMethod = method;

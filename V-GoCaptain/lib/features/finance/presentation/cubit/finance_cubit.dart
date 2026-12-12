@@ -128,7 +128,9 @@ class FinanceCubit extends Cubit<FinanceState> {
     required String method,
     required String account,
     required String accountName,
-    required String password,
+    String? password,
+    String? googleIdToken,
+    String? appleIdentityToken,
   }) async {
     emit(state.copyWith(isSavingPayout: true, clearError: true));
     try {
@@ -137,6 +139,8 @@ class FinanceCubit extends Cubit<FinanceState> {
         account: account,
         accountName: accountName,
         password: password,
+        googleIdToken: googleIdToken,
+        appleIdentityToken: appleIdentityToken,
       );
       final summary = await _repo.getSummary();
       emit(
