@@ -1,11 +1,11 @@
 [
   {
     "language": "ar-SA",
-    "text": "إصلاح مشكلة تسجيل الدخول، تحقق أدق من بيانات التسجيل، وتحسينات في الأداء."
+    "text": "رنة مميزة لطلبات الرحلات، خريطة أوضح، طلبات قريبة منك بس، تأكيد حساب الاستلام بحساب Google لمستخدمي Gmail، وتحسينات في الثبات."
   },
   {
     "language": "en-US",
-    "text": "Fixed a sign-in issue, stricter signup data checks, and performance improvements.",
+    "text": "A distinct ringtone for ride requests, a clearer map, only nearby requests, Google confirmation for payout account changes, and stability improvements.",
     "description": "V-Go Captain is the driver app for the V-Go scooter ride service. Go online, receive nearby ride requests, navigate to the rider and destination, chat with the rider during the trip and with the V-Go team, and track your trips, earnings and wallet. Location is used in the background only while you are online or on a trip.",
     "keywords": "captain,driver,scooter,rides,delivery,earnings,vgo",
     "support_url": "https://vgo.almobarmg.com/support"

@@ -1,10 +1,10 @@
 [
   {
     "language": "ar-SA",
-    "text": "بحث أدق عن الأماكن، إصلاح مشكلة تسجيل الدخول اللي كانت بتوقف التطبيق على شاشة اختيار النوع، وتحسينات في الأداء."
+    "text": "خريطة أوضح بكل أسماء الشوارع والأماكن، رسالة واضحة لو الكابتن لغى الرحلة وبندورلك على كابتن تاني، وتحسينات في الثبات عند فتح التطبيق."
   },
   {
     "language": "en-US",
-    "text": "Better place search, a fix for a sign-in issue that could leave the app stuck on the gender screen, plus performance improvements."
+    "text": "A clearer map with all street and place names, a clear message when a captain cancels and we look for another one, and better stability on launch."
   }
 ]
